@@ -10,7 +10,9 @@
              KeyDown="SevenSegmentUserControl_KeyDown"
              MouseLeftButtonDown="SevenSegmentUserControl_MouseLeftButtonDown"
              MouseWheel="SevenSegmentUserControl_MouseWheel"
-             MouseLeave="SevenSegmentUserControl_MouseLeave">
+             MouseLeave="SevenSegmentUserControl_MouseLeave"
+             LostMouseCapture="SevenSegmentUserControl_LostMouseCapture"
+             LostFocus="SevenSegmentUserControl_LostFocus">
 
     <!-- 1. Just add this Viewbox tag here -->
     <Viewbox Stretch="Uniform">

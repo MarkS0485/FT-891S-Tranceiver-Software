@@ -333,11 +333,6 @@ namespace HamRadioControls
 
             double targetValue = Convert.ToDouble(e.NewValue);
 
-            if (targetValue == 0.0 && e.OldValue != null && Convert.ToDouble(e.OldValue) > 0.0)
-            {
-                return;
-            }
-
             if (meter._livery == null)
                 meter._livery = meter.GetLivery(meter.Mode);
 

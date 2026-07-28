@@ -22,18 +22,18 @@ namespace YAESU_FT_891_Front_End
         {
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.WriteLine(">>>>>>>>>>>>>>> QMBRigStates.ListRigState Start");
+                Log.Debug(">>>>>>>>>>>>>>> QMBRigStates.ListRigState Start");
                 foreach (RadioState rs in QMBRigStatesList)
                 {
-                    Console.Write(rs.VfoAFrequency.ToString());
-                    Console.Write(", ");
-                    Console.Write(rs.TXPowerWatts.ToString());
-                    Console.Write(", ");
-                    Console.Write(rs.OperatingMode.ToString());
-                    Console.Write(", ");
-                    Console.WriteLine(rs.RFGain.ToString());
+                    Log.Debug(rs.VfoAFrequency.ToString());
+                    Log.Debug(", ");
+                    Log.Debug(rs.TXPowerWatts.ToString());
+                    Log.Debug(", ");
+                    Log.Debug(rs.OperatingMode.ToString());
+                    Log.Debug(", ");
+                    Log.Debug(rs.RFGain.ToString());
                 }
-                Console.WriteLine(">>>>>>>>>>>>>>> QMBRigStates.ListRigState End");
+                Log.Debug(">>>>>>>>>>>>>>> QMBRigStates.ListRigState End");
             }
         }
         public void AddNewRigStateToList(ListView QMBListView, RadioState radioState)

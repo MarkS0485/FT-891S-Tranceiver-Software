@@ -10,7 +10,7 @@ using System.Windows.Media.Imaging;
 
 namespace YAESU_FT_891_Front_End
 {
-    public class Psudo3DWaterfall
+    public class Pseudo3DWaterfall
     {
         MainWindow mainWindow;
         Image WaterfallImage;
@@ -24,7 +24,7 @@ namespace YAESU_FT_891_Front_End
 
         private List<byte[]> _history = new List<byte[]>();
 
-        public Psudo3DWaterfall(MainWindow mainWindow, Image WaterfallImage)
+        public Pseudo3DWaterfall(MainWindow mainWindow, Image WaterfallImage)
         {
             this.mainWindow = mainWindow;
             this.WaterfallImage = WaterfallImage;
@@ -62,49 +62,6 @@ namespace YAESU_FT_891_Front_End
             Bitmap.WritePixels(rect, _pixelBuffer, _bitmapWidth * 4, 0);
         }
 
-        // Pre-calculated color palette: Index 0 is weak (dark blue), Index 255 is hot (red/white)
-        private static readonly int[] ColorPalette = InitializePalette();
-
-        private static int[] InitializePalette()
-        {
-            int[] palette = new int[256];
-            for (int i = 0; i < 256; i++)
-            {
-                int r = 0, g = 0, b = 0;
-                int alpha = (int)Math.Min(255, i * 4); // Faint signals stay slightly transparent, strong signals solid
-
-                if (i < 85) // 0 to 84: Weak signals (Dark Blue to Cyan)
-                {
-                    r = 0;
-                    g = (int)(i * 3.0);                 // Green ramps up to 255
-                    b = 50 + (int)(i * 2.4);            // Blue starts at 50, ramps to 255
-                }
-                else if (i < 170) // 85 to 169: Medium signals (Cyan to Green to Yellow)
-                {
-                    int localIdx = i - 85;
-                    r = (int)(localIdx * 3.0);          // Red ramps up to 255
-                    g = 255;                            // Green stays maxed
-                    b = 255 - (int)(localIdx * 3.0);    // Blue drops down to 0
-                }
-                else // 170 to 255: Strong signals (Yellow to Bright Red/White)
-                {
-                    int localIdx = i - 170;
-                    r = 255;                            // Red stays maxed
-                    g = 255 - (int)(localIdx * 3.0);    // Green drops down
-                    b = (int)(localIdx * 3.0);          // Blue ramps back up at the very peak to make it white
-                }
-
-                // Clip values manually for .NET Framework 4.8 safety
-                r = Math.Max(0, Math.Min(255, r));
-                g = Math.Max(0, Math.Min(255, g));
-                b = Math.Max(0, Math.Min(255, b));
-
-                // Pack into BGRA integer format
-                palette[i] = (alpha << 24) | (r << 16) | (g << 8) | b;
-            }
-            return palette;
-        }
-
         // FT-710 Style Speckled Rendering Engine (Nearest Neighbor)
         public void Render3DWaterfall()
         {
@@ -139,8 +96,6 @@ namespace YAESU_FT_891_Front_End
 
                     int r = 0, g = 0, b = 0;
                     int alpha = 0;
-
-                    double intensity = (double)signalStrength / 255.0;
 
                     if (signalStrength > 0)
                     {

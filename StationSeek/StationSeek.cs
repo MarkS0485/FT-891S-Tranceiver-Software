@@ -44,13 +44,17 @@ namespace YAESU_FT_891_Front_End
             StationSeekActiveList.Remove(ssc);
         }
 
-        public async void SeekActiveStations(MainWindow mainWindow, SerialPort _port, long startFrequency, long endFrequency, int freqStep, int signalStrengthThreshold, Label FoundStationCountLabel)
+        public async Task SeekActiveStations(MainWindow mainWindow, long startFrequency, long endFrequency, int freqStep, int signalStrengthThreshold, Label FoundStationCountLabel)
         {
             if (IsScanning) return;
 
             IsScanning = true;
 
             var window = Application.Current.MainWindow as MainWindow;
+            // try/finally so a fault mid-scan can't leave IsScanning stuck true, the blur
+            // overlay up, and the poll loop stopped (which would block all future scans).
+            try
+            {
             window.RigBlurVFOCanvas.Visibility = Visibility.Visible;
             window.RigBlurVFOCanvasBlurEffect.Radius = 4;
 
@@ -67,7 +71,7 @@ namespace YAESU_FT_891_Front_End
 
             await Task.Delay(100);
 
-            if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+            if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
             {
                 await mainWindow._catManager.SendCatCommandAsync("RM", new object[] { (int)MeterTypes.DependsOnFrontPanelMETER }, mainWindow._catManager.OutGoingDataLoopDelay);
             }
@@ -83,7 +87,7 @@ namespace YAESU_FT_891_Front_End
                 mainWindow.frequencyManagement.SetFrequencyUI(MemorySlot.MemorySlots.VFO_A, freq, mainWindow.MainFrequencyTextBlock);
                 mainWindow.LargeFrequencyDisplay.Frequency = freq;
 
-                if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                 {
                     if (freq != startFrequency) await mainWindow._catManager.SendCatCommandAsync("RM", new object[] { (int)MeterTypes.DependsOnFrontPanelMETER }, 5);
                 }
@@ -93,10 +97,10 @@ namespace YAESU_FT_891_Front_End
 
                 if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
                 {
-                    Console.Write("FT891S_CatManager.currentRadioState.CurrentMeterReading is ");
-                    Console.WriteLine(FT891S_CatManager.currentRadioState.CurrentMeterReading);
-                    Console.Write("signalStrengthThreshold is ");
-                    Console.WriteLine(signalStrengthThreshold);
+                    Log.Debug("FT891S_CatManager.currentRadioState.CurrentMeterReading is ");
+                    Log.Debug(FT891S_CatManager.currentRadioState.CurrentMeterReading);
+                    Log.Debug("signalStrengthThreshold is ");
+                    Log.Debug(signalStrengthThreshold);
                 }
 
                 if (MainWindow.GetSMeterInteger(FT891S_CatManager.currentRadioState.CurrentMeterReading) >= signalStrengthThreshold)
@@ -111,33 +115,23 @@ namespace YAESU_FT_891_Front_End
                 if (RequestToStopScanning)
                 {
                     await mainWindow._catManager.SendCatCommandAsync("RG", new object[] { 0, 0 }, mainWindow._catManager.OutGoingDataLoopDelay);
-
-                    mainWindow._catManager.StartOutgoingDataLoop();
-
-                    window.RigBlurVFOCanvas.Visibility = Visibility.Hidden;
-
-                    IsScanning = false;
-                    RequestToStopScanning = false;
-                    return;
+                    return; // finally restores flags/UI and restarts the poll loop
                 }
             }
 
             if (RigMode != RadioMode.FM)
                 await mainWindow._catManager.SendCatCommandAsync("RG", new object[] { 0, 0 }, mainWindow._catManager.OutGoingDataLoopDelay);
             else
-                mainWindow.fT891S_SerialPort.SendCAT(_port, "SQ015");
+                _ = mainWindow._catManager.SendRawAsync("SQ015");
 
             await Task.Delay(20);
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.Write("StationSeekActiveList Count is ");
-                Console.WriteLine(StationSeekActiveList.Count);
+                Log.Debug("StationSeekActiveList Count is ");
+                Log.Debug(StationSeekActiveList.Count);
             }
             await Task.Delay(20);
-
-            window.RigBlurVFOCanvas.Visibility = Visibility.Hidden;
-            IsScanning = false;
 
             if (mainWindow.StationScopeListView.Items.Count > 0)
             {
@@ -150,48 +144,23 @@ namespace YAESU_FT_891_Front_End
             {
                 UpdateFoundStationCountLabel(FoundStationCountLabel, "No Stations Found!");
             }
-
-            //ScanFoundStations(_port);
-
-            mainWindow._catManager.StartOutgoingDataLoop();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Station seek failed: {ex.Message}");
+            }
+            finally
+            {
+                IsScanning = false;
+                RequestToStopScanning = false;
+                if (window != null) window.RigBlurVFOCanvas.Visibility = Visibility.Hidden;
+                mainWindow._catManager.StartOutgoingDataLoop();
+            }
         }
 
         public void UpdateFoundStationCountLabel(Label FoundStationCountLabel, string foundStationCountLabel)
         {
             FoundStationCountLabel.Content = foundStationCountLabel;
         }
-
-        //public async void ScanFoundStations(SerialPort _port)
-        //{
-        //    if (IsScanning) return;
-
-        //    IsScanning = true;
-
-        //    mainWindow._catManager.StopOutgoingDataLoop();
-
-        //    mainWindow.yAESU_FT_891_CAT_Dictionary.SetRfGain(_port, 30);
-        //    await Task.Delay(20);
-
-        //    foreach (StationSeekClass foundStation in StationSeekActiveList)
-        //    {
-        //        mainWindow.yAESU_FT_891_CAT_Dictionary.FreqA(_port, foundStation.Frequency);
-        //        await Task.Delay(10);
-
-        //        mainWindow.yAESU_FT_891_CAT_Dictionary.FreqA(_port, 0);
-        //        await Task.Delay(10);
-
-        //        mainWindow.yAESU_FT_891_CAT_Dictionary.SMeter(_port, SMeters.S);
-        //        await Task.Delay(20);
-
-        //        await Task.Delay(1000);
-        //    }
-
-        //    mainWindow.yAESU_FT_891_CAT_Dictionary.SetRfGain(_port, 0);
-        //    await Task.Delay(20);
-
-        //    mainWindow._catManager.StartOutgoingDataLoop();
-
-        //    IsScanning = false;
-        //}
     }
 }

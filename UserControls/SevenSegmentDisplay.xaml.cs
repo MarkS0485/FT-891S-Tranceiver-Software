@@ -317,25 +317,56 @@ namespace YAESU_FT_891_Front_End
         bool ScrollWheelEnabled = false;
         private void SevenSegmentUserControl_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            Console.WriteLine("Mouse left button was clicked");
+            Log.Debug("Mouse left button was clicked");
 
-            if (!(ScrollWheelEnabled))
+            // Work out whether the click landed inside this control's bounds. While the mouse is
+            // captured (edit mode latched) clicks from anywhere are routed here, so a click that
+            // falls outside means the user clicked away and wants to leave edit mode.
+            System.Windows.Point p = e.GetPosition(this);
+            bool inside = p.X >= 0 && p.Y >= 0 && p.X <= this.ActualWidth && p.Y <= this.ActualHeight;
+
+            if (!ScrollWheelEnabled)
             {
-                this.Background = new SolidColorBrush(Colors.Orange);
-                ScrollWheelEnabled = true;
-                IsEditing = true; // <-- Added: We are editing now!
-                                  // Clicking the control gives it focus so Arrow keys start working immediately
-                this.Focus();
+                if (inside)
+                {
+                    this.Background = new SolidColorBrush(Colors.Orange);
+                    ScrollWheelEnabled = true;
+                    IsEditing = true; // <-- We are editing now!
+                                      // Clicking the control gives it focus so Arrow keys start working immediately
+                    this.Focus();
+                    // Latch edit mode: capture the mouse so a transient pointer exit no longer drops us out.
+                    this.CaptureMouse();
+                }
             }
+            else if (!inside)
+            {
+                // Already editing and the user clicked away -> leave edit mode cleanly.
+                ExitEditMode();
+            }
+        }
+
+        // Single, idempotent exit path for edit mode. Flags are cleared before releasing capture so
+        // the re-entrant LostMouseCapture callback short-circuits instead of looping.
+        private void ExitEditMode()
+        {
+            if (!ScrollWheelEnabled && !IsEditing) return;
+
+            System.Windows.Media.Color color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#AA444444");
+            this.Background = new SolidColorBrush(color);
+            ScrollWheelEnabled = false;
+            IsEditing = false;
+
+            if (this.IsMouseCaptured)
+                this.ReleaseMouseCapture();
         }
 
         private void SevenSegmentUserControl_MouseWheel(object sender, MouseWheelEventArgs e)
         {
-            Console.WriteLine("Mouse wheel is scrolling over the senven segment display");
+            Log.Debug("Mouse wheel is scrolling over the senven segment display");
 
             if (ScrollWheelEnabled)
             {
-                double delta = (e.Delta > 0 ? 1 : -1) * 6.0;
+                int delta = e.Delta > 0 ? 1 : -1;
 
                 if (delta > 0)
                 {
@@ -351,19 +382,29 @@ namespace YAESU_FT_891_Front_End
                     else
                         HexDigit = (HexDigits)9;
                 }
-
-                // --- CRITICAL STEP: Push the update directly up to the parent container binding ---
-                var bindingExpression = this.GetBindingExpression(HexDigitProperty);
-                bindingExpression?.UpdateSource();
             }
         }
 
         private void SevenSegmentUserControl_MouseLeave(object sender, MouseEventArgs e)
         {
+            // Edit mode now latches: a transient pointer exit must NOT drop the user out of editing.
+            // Only reset the idle background when we're not actively editing.
+            if (ScrollWheelEnabled) return;
+
             System.Windows.Media.Color color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#AA444444");
             this.Background = new SolidColorBrush(color);
-            ScrollWheelEnabled = false;
-            IsEditing = false; // <-- Added: Done editing!
+        }
+
+        // Losing mouse capture (e.g. click-away, or another control grabbing capture) ends edit mode.
+        private void SevenSegmentUserControl_LostMouseCapture(object sender, MouseEventArgs e)
+        {
+            ExitEditMode();
+        }
+
+        // Losing keyboard focus also ends edit mode so IsEditing can never get stuck on.
+        private void SevenSegmentUserControl_LostFocus(object sender, RoutedEventArgs e)
+        {
+            ExitEditMode();
         }
 
         private void SevenSegmentUserControl_KeyDown(object sender, KeyEventArgs e)
@@ -389,10 +430,12 @@ namespace YAESU_FT_891_Front_End
 
                     e.Handled = true;
                 }
-
-                // --- CRITICAL STEP: Push the update directly up to the parent container binding ---
-                var bindingExpression = this.GetBindingExpression(HexDigitProperty);
-                bindingExpression?.UpdateSource();
+                else if (e.Key == Key.Enter)
+                {
+                    // Enter commits the adjustment and latches out of edit mode.
+                    ExitEditMode();
+                    e.Handled = true;
+                }
             }
         }
 

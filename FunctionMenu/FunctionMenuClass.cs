@@ -63,27 +63,27 @@ namespace YAESU_FT_891_Front_End
         public const byte Color_1_To_11 = 3;
         public const byte Contrast_0_To_20 = 4;
         public const byte Dimmer_0_To_20 = 5;
-        public const byte MGroup_1_To_255 = 5; //increases value based on amount of memory groups
-        public const byte MicGain_0_To_100 = 6;
-        public const byte MicEQ_0N_Or_Off = 7;
-        public const byte ProcLevel_Off_To_100 = 8;
-        public const byte AMCLevel_1_To_100 = 9;
-        public const byte VOXGain_0_To_100 = 10;
-        public const byte VOXDelay_30_To_3000 = 11;
-        public const byte AntiVox_0_To_100 = 12;
-        public const byte RFPower_5_To_100 = 13;
-        public const byte MoniLevel_0_To_100 = 14;
-        public const byte Keyer_0_To_1 = 15;
-        public const byte BkIn_0_To_1 = 16;
-        public const byte CwSpeed_4_To_60 = 17;
-        public const byte CwPitch_300_To_1050 = 18;
-        public const byte BkDelay_30_To_1050 = 19;
-        public const byte Message_1_To_5 = 20;
-        public const byte Record_0_To_1 = 21;
-        public const byte Play_1_To_6 = 22;
-        public const byte Txw_0 = 23;
-        public const byte Aess_0_To_100 = 24;
-        public const byte AessCf_700_To_1000 = 25;
+        public const byte MGroup_1_To_255 = 6; //increases value based on amount of memory groups
+        public const byte MicGain_0_To_100 = 7;
+        public const byte MicEQ_0N_Or_Off = 8;
+        public const byte ProcLevel_Off_To_100 = 9;
+        public const byte AMCLevel_1_To_100 = 10;
+        public const byte VOXGain_0_To_100 = 11;
+        public const byte VOXDelay_30_To_3000 = 12;
+        public const byte AntiVox_0_To_100 = 13;
+        public const byte RFPower_5_To_100 = 14;
+        public const byte MoniLevel_0_To_100 = 15;
+        public const byte Keyer_0_To_1 = 16;
+        public const byte BkIn_0_To_1 = 17;
+        public const byte CwSpeed_4_To_60 = 18;
+        public const byte CwPitch_300_To_1050 = 19;
+        public const byte BkDelay_30_To_1050 = 20;
+        public const byte Message_1_To_5 = 21;
+        public const byte Record_0_To_1 = 22;
+        public const byte Play_1_To_6 = 23;
+        public const byte Txw_0 = 24;
+        public const byte Aess_0_To_100 = 25;
+        public const byte AessCf_700_To_1000 = 26;
     }
     public struct FunctionMenuScaleNamePositions
     {
@@ -137,6 +137,9 @@ namespace YAESU_FT_891_Front_End
 
         private void Setup_FunctionMenuMinMaxScaleTypeList()
         {
+            // Guard against a second construction duplicating/shifting the static list.
+            FunctionMenuMinMaxScaleTypeList.Clear();
+
             FunctionMenuMinMaxScaleType level = new FunctionMenuMinMaxScaleType
             {
                 Min = -30,
@@ -482,7 +485,9 @@ namespace YAESU_FT_891_Front_End
                     }
                     break;
                 case MenuDirections.GoRight:
-                    if (FunctionMenuSelectedItem < 32) FunctionMenuSelectedItem++;
+                    // Bound to the real number of scale entries — indexing past it in
+                    // SetFunctionMenuSelectedItemLevel would throw and crash the app.
+                    if (FunctionMenuSelectedItem < FunctionMenuMinMaxScaleTypeList.Count - 1) FunctionMenuSelectedItem++;
                     break;
                 case MenuDirections.GoUp:
                     //nothing yet
@@ -505,6 +510,9 @@ namespace YAESU_FT_891_Front_End
 
         public static void SetFunctionMenuSelectedItemLevel(Double delta, TextBlock FunctionValueTextBlock, bool LoadOnly = false)
         {
+            // Defensive bound (the GoRight clamp should already keep us in range).
+            if (FunctionMenuSelectedItem >= FunctionMenuMinMaxScaleTypeList.Count) return;
+
             FunctionMenuMinMaxScaleType f = FunctionMenuMinMaxScaleTypeList[FunctionMenuSelectedItem];
 
             if (!(LoadOnly))
@@ -521,10 +529,11 @@ namespace YAESU_FT_891_Front_End
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
             {
-                Console.WriteLine("f.currentValue = " + f.currentValue);
+                Log.Debug("f.currentValue = " + f.currentValue);
             }
 
-            FunctionMenuMinMaxScaleTypeList[FunctionMenuSelectedItem].currentValue = f.currentValue;
+            // (f IS the list element — it's a reference type — so f.currentValue++ above
+            //  already updated the list; the write-back here was a no-op.)
 
             String FunctionValueTextBlockText = String.Empty;
             switch (f.ScaleNamePosition)
@@ -564,6 +573,8 @@ namespace YAESU_FT_891_Front_End
             for (int borderTag=0;borderTag<33;borderTag++)
             {
                 matchedBorder = FunctionMenuGrid.Children.OfType<Border>().FirstOrDefault(b => b.Tag?.ToString() == borderTag.ToString());
+
+                if (matchedBorder == null) continue; // tag not present in the grid
 
                 matchedBorder.BorderBrush = System.Windows.Media.Brushes.Gray;
                 matchedBorder.CornerRadius = new CornerRadius(3);

@@ -36,37 +36,70 @@ namespace YAESU_FT_891_Front_End
 
         private bool _isUpdating = false;
 
+        // Guard so the per-digit AddValueChanged wiring happens exactly once per load,
+        // and cached references so the matching RemoveValueChanged can undo it on Unload.
+        private bool _digitsWired = false;
+        private DependencyPropertyDescriptor _hexDigitDpd;
+        private DependencyPropertyDescriptor _editDpd;
+        private SevenSegmentDisplay[] _digits;
+
         public FrequencyDisplay()
         {
             InitializeComponent();
 
             // Wait until components are initialized to wire up the events
             this.Loaded += FrequencyDisplay_Loaded;
+            this.Unloaded += FrequencyDisplay_Unloaded;
         }
 
         private void FrequencyDisplay_Loaded(object sender, RoutedEventArgs e)
         {
-            // 2. Hook into property change notifications for each individual digit
-            var dpd = DependencyPropertyDescriptor.FromProperty(SevenSegmentDisplay.HexDigitProperty, typeof(SevenSegmentDisplay));
-
-            // Also grab a descriptor for the new IsEditing property
-            var editDpd = DependencyPropertyDescriptor.FromProperty(SevenSegmentDisplay.IsEditingProperty, typeof(SevenSegmentDisplay));
-
-            SevenSegmentDisplay[] digits = { Digit_1, Digit_2, Digit_3, Digit_4, Digit_5, Digit_6, Digit_7, Digit_8 };
-
-            foreach (var digit in digits)
+            // Loaded can fire on every re-attach to the visual tree — wire the digits only once.
+            if (!_digitsWired)
             {
-                if (digit != null)
-                {
-                    dpd.AddValueChanged(digit, OnChildDigitChanged);
+                _digitsWired = true;
 
-                    // Added: Track when a digit enters or leaves its scroll-wheel edit state
-                    editDpd.AddValueChanged(digit, OnChildEditStateChanged);
+                // 2. Hook into property change notifications for each individual digit
+                _hexDigitDpd = DependencyPropertyDescriptor.FromProperty(SevenSegmentDisplay.HexDigitProperty, typeof(SevenSegmentDisplay));
+
+                // Also grab a descriptor for the new IsEditing property
+                _editDpd = DependencyPropertyDescriptor.FromProperty(SevenSegmentDisplay.IsEditingProperty, typeof(SevenSegmentDisplay));
+
+                _digits = new SevenSegmentDisplay[] { Digit_1, Digit_2, Digit_3, Digit_4, Digit_5, Digit_6, Digit_7, Digit_8 };
+
+                foreach (var digit in _digits)
+                {
+                    if (digit != null)
+                    {
+                        _hexDigitDpd.AddValueChanged(digit, OnChildDigitChanged);
+
+                        // Added: Track when a digit enters or leaves its scroll-wheel edit state
+                        _editDpd.AddValueChanged(digit, OnChildEditStateChanged);
+                    }
                 }
             }
 
             // Push the initial frequency value down to the display
             UpdateDisplayFromFrequency();
+        }
+
+        private void FrequencyDisplay_Unloaded(object sender, RoutedEventArgs e)
+        {
+            // Undo the per-digit wiring so the digits aren't rooted for the app lifetime,
+            // and reset the guard so a later re-Load re-wires cleanly.
+            if (_digitsWired && _digits != null)
+            {
+                foreach (var digit in _digits)
+                {
+                    if (digit != null)
+                    {
+                        _hexDigitDpd?.RemoveValueChanged(digit, OnChildDigitChanged);
+                        _editDpd?.RemoveValueChanged(digit, OnChildEditStateChanged);
+                    }
+                }
+            }
+
+            _digitsWired = false;
         }
 
         // Automatically runs whenever any child digit turns its scroll wheel on or off
@@ -101,7 +134,7 @@ namespace YAESU_FT_891_Front_End
                 string freqStr = Frequency.ToString().PadLeft(8, '0');
 
                 if (freqStr.Length > 8)
-                    freqStr = freqStr.Substring(freqStr.Length - 8); // clamp to max 8 digits
+                    freqStr = freqStr.Substring(0, 8); // clamp to max 8 digits (keep leading/most-significant digits)
 
                 Digit_1.HexDigit = (SevenSegmentDisplay.HexDigits)char.GetNumericValue(freqStr[0]);
                 Digit_2.HexDigit = (SevenSegmentDisplay.HexDigits)char.GetNumericValue(freqStr[1]);
@@ -112,9 +145,10 @@ namespace YAESU_FT_891_Front_End
                 Digit_7.HexDigit = (SevenSegmentDisplay.HexDigits)char.GetNumericValue(freqStr[6]);
                 Digit_8.HexDigit = (SevenSegmentDisplay.HexDigits)char.GetNumericValue(freqStr[7]);
             }
-            catch
+            catch (Exception ex)
             {
-                // Fallback catch if parsing fails
+                // Fallback if a digit fails to parse — leave the display as-is.
+                Log.Debug($"Frequency digit update failed: {ex.Message}");
             }
             finally
             {

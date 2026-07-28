@@ -20,7 +20,7 @@ using static YAESU_FT_891_Front_End.HelperFunctions;
 using static YAESU_FT_891_Front_End.MainWindow;
 using static YAESU_FT_891_Front_End.MyStructs;
 using static YAESU_FT_891_Front_End.RigStateChanges;
-using static YAESU_FT_891_Front_End.TranceiverDisplayModes;
+using static YAESU_FT_891_Front_End.TransceiverDisplayModes;
 
 namespace FT891S_CatControl
 {
@@ -205,10 +205,29 @@ namespace FT891S_CatControl
                     if (!_values.TryGetValue(param.Name, out string val))
                         throw new ArgumentException("Missing required field: " + param.Name);
 
+                    // An over-length value is a programming error in a command
+                    // definition — surface it rather than silently truncating and
+                    // sending a corrupt frame.
                     if (val.Length > param.Length)
-                        val = val.Substring(0, param.Length);
-                    else if (val.Length < param.Length && !val.StartsWith("+") && !val.StartsWith("-"))
-                        val = val.PadLeft(param.Length, '0');
+                        throw new ArgumentException(
+                            "Value '" + val + "' for field '" + param.Name +
+                            "' exceeds its fixed width of " + param.Length + ".");
+
+                    if (val.Length < param.Length)
+                    {
+                        if (val.StartsWith("+") || val.StartsWith("-"))
+                        {
+                            // Signed fixed-width field: keep the sign and zero-pad
+                            // the digits to the field width, e.g. "-5" width 4 -> "-005".
+                            char sign = val[0];
+                            string digits = val.Substring(1);
+                            val = sign + digits.PadLeft(param.Length - 1, '0');
+                        }
+                        else
+                        {
+                            val = val.PadLeft(param.Length, '0');
+                        }
+                    }
 
                     sb.Append(val);
                 }
@@ -288,7 +307,14 @@ namespace FT891S_CatControl
             "BY",
             new CatStructure(), // SetStructure is empty ("BY;")
             new CatStructure().Expect("P1", 1).Expect("P2", 1), // Absorbs P1 (busy) and P2 (fixed 0)
-            dict => int.Parse(dict["P1"]), // We only extract and care about P1!
+            // We only extract and care about P1! Guard against truncated/garbled
+            // frames: on a bad parse leave the existing state unchanged.
+            dict =>
+            {
+                if (dict.ContainsKey("P1") && int.TryParse(dict["P1"], out int busy))
+                    return busy;
+                return FT891S_CatManager.currentRadioState.BusyMode;
+            },
             result => FT891S_CatManager.currentRadioState.BusyMode = result
         );
 
@@ -296,7 +322,13 @@ namespace FT891S_CatControl
             "FA",
             new CatStructure().Expect("P1", 9),
             new CatStructure().Expect("P1", 9),
-            dict => long.Parse(dict["P1"]),
+            // Guard against truncated/garbled frames: leave frequency unchanged on a bad parse.
+            dict =>
+            {
+                if (dict.ContainsKey("P1") && long.TryParse(dict["P1"], out long freq))
+                    return freq;
+                return FT891S_CatManager.currentRadioState.VfoAFrequency;
+            },
             result => FT891S_CatManager.currentRadioState.VfoAFrequency = result
         );
 
@@ -304,12 +336,27 @@ namespace FT891S_CatControl
             "MD",
             new CatStructure().Expect("P1", 1).Expect("P2", 1),
             new CatStructure().Expect("P1", 1).Expect("P2", 1),
-            dict => new ModeResult
+            // FIX: Parse P2 as a Hexadecimal string to support A, B, C, etc.
+            // Guard against truncated/garbled frames: leave state unchanged on a bad parse.
+            dict =>
             {
-                MainRX = int.Parse(dict["P1"]),
-                // FIX: Parse P2 as a Hexadecimal string to support A, B, C, etc.
-                //Mode = (RadioMode)int.Parse(dict["P2"], System.Globalization.NumberStyles.HexNumber)
-                Mode = _modeMapper.FromCAT(byte.Parse(dict["P2"], System.Globalization.NumberStyles.HexNumber))
+                if (!dict.ContainsKey("P1") || !dict.ContainsKey("P2")
+                    || !int.TryParse(dict["P1"], out int mainRx)
+                    || !byte.TryParse(dict["P2"], System.Globalization.NumberStyles.HexNumber,
+                                      System.Globalization.CultureInfo.InvariantCulture, out byte modeByte))
+                {
+                    return new ModeResult
+                    {
+                        MainRX = FT891S_CatManager.currentRadioState.MainRX,
+                        Mode = FT891S_CatManager.currentRadioState.OperatingMode
+                    };
+                }
+
+                return new ModeResult
+                {
+                    MainRX = mainRx,
+                    Mode = _modeMapper.FromCAT(modeByte)
+                };
             },
             result =>
             {
@@ -322,7 +369,22 @@ namespace FT891S_CatControl
             "GT",
             new CatStructure().Expect("P1", 1).Expect("P2", 1),
             new CatStructure().Expect("P1", 1).Expect("P2", 1),
-            dict => new AgcResult { MainSubSelection = int.Parse(dict["P1"]), Mode = (AgcMode)int.Parse(dict["P2"]) },
+            // Guard against truncated/garbled frames: leave AGC state unchanged on a bad parse.
+            dict =>
+            {
+                if (dict.ContainsKey("P1") && dict.ContainsKey("P2")
+                    && int.TryParse(dict["P1"], out int sel)
+                    && int.TryParse(dict["P2"], out int mode))
+                {
+                    return new AgcResult { MainSubSelection = sel, Mode = (AgcMode)mode };
+                }
+
+                return new AgcResult
+                {
+                    MainSubSelection = FT891S_CatManager.currentRadioState.AgcBandSelection,
+                    Mode = FT891S_CatManager.currentRadioState.CurrentAgcMode
+                };
+            },
             result => {
                 FT891S_CatManager.currentRadioState.AgcBandSelection = result.MainSubSelection;
                 FT891S_CatManager.currentRadioState.CurrentAgcMode = result.Mode;
@@ -378,14 +440,28 @@ namespace FT891S_CatControl
             "RG",
             new CatStructure().Expect("P1", 1).Expect("P2", 3),
             new CatStructure().Expect("P1", 1).Expect("P2", 3),
-            dict => int.Parse(dict["P1"] + dict["P2"]),
+            // Guard against truncated/garbled frames: leave RF gain unchanged on a bad parse.
+            dict =>
+            {
+                if (dict.ContainsKey("P1") && dict.ContainsKey("P2")
+                    && int.TryParse(dict["P1"] + dict["P2"], out int rfGain))
+                    return rfGain;
+                return FT891S_CatManager.currentRadioState.RFGain;
+            },
             result => FT891S_CatManager.currentRadioState.RFGain = result
         );
         public static readonly FT891S_CatCommand<int> AG = new FT891S_CatCommand<int>(
             "AG",
             new CatStructure().Expect("P1", 1).Expect("P2", 3),
             new CatStructure().Expect("P1", 1).Expect("P2", 3),
-            dict => int.Parse(dict["P1"] + dict["P2"]),
+            // Guard against truncated/garbled frames: leave AF gain unchanged on a bad parse.
+            dict =>
+            {
+                if (dict.ContainsKey("P1") && dict.ContainsKey("P2")
+                    && int.TryParse(dict["P1"] + dict["P2"], out int afGain))
+                    return afGain;
+                return FT891S_CatManager.currentRadioState.AFGain;
+            },
             result => FT891S_CatManager.currentRadioState.AFGain = result
         );
         public static readonly FT891S_CatCommand<int> BS = new FT891S_CatCommand<int>(
@@ -532,7 +608,7 @@ namespace FT891S_CatControl
                         // Filter out known error responses (e.g., Kenwood/Elecraft often return "??;")
                         if (!replyStr.Contains("?"))
                         {
-                            Console.WriteLine($"[DISCOVERED] Response: {rawRadioData}");
+                            Log.Debug($"[DISCOVERED] Response: {rawRadioData}");
                             // TODO: Log this to a file or a ObservableCollection bound to your WPF UI
                         }
                     }
@@ -540,12 +616,12 @@ namespace FT891S_CatControl
                 catch (TimeoutException)
                 {
                     // Expected for 95% of commands that the radio doesn't recognize
-                    Console.WriteLine($"Command timed out.");
+                    Log.Debug($"Command timed out.");
                 }
                 catch (Exception ex)
                 {
                     // Handle port errors or unexpected issues
-                    Console.WriteLine($"Error testing {ex.Message}");
+                    Log.Debug($"Error testing {ex.Message}");
                 }
             }
         }
@@ -554,7 +630,7 @@ namespace FT891S_CatControl
     // =========================================================================
     // 5. PRODUCTION MANAGER CONSTRUCTOR PATTERN
     // =========================================================================
-    public class FT891S_CatManager
+    public class FT891S_CatManager : ICatBackend
     {
         MainWindow mainWindow;
         private Dispatcher _uiDispatcher;
@@ -563,6 +639,46 @@ namespace FT891S_CatControl
         public Task _serialTask;
 
         public static RadioState currentRadioState = new RadioState();
+
+        /// <summary>Name shown in the CAT backend selector.</summary>
+        public string Name => "Legacy (tutorial CAT engine)";
+
+        /// <summary>
+        /// The shared model of the radio's current state. Exposed through
+        /// <see cref="ICatBackend"/> so callers do not depend on the static field.
+        /// </summary>
+        public RadioState State => currentRadioState;
+
+        /// <summary>The active transport engine (built-in serial or FT891.Core).</summary>
+        private ICatChannel _channel;
+
+        /// <summary>Open the transport chosen in <see cref="CatChannelRegistry"/>.</summary>
+        public void Connect(string comPort)
+        {
+            _channel = CatChannelRegistry.Create(mainWindow);
+            _channel.Open(comPort);
+        }
+
+        /// <summary>Close the active transport.</summary>
+        public void Disconnect() => _channel?.Close();
+
+        /// <summary>Send an already-formatted CAT frame through the active transport.</summary>
+        public Task SendRawAsync(string frame) => SendThroughChannelAsync(frame, expectReply: false);
+
+        /// <summary>
+        /// Send one frame through the active channel. A request/response channel
+        /// (FT891.Core) returns the reply, which is parsed here; the serial channel
+        /// returns null because its replies arrive asynchronously.
+        /// </summary>
+        private async Task SendThroughChannelAsync(string catString, bool expectReply)
+        {
+            if (_channel == null)
+                return;
+
+            string reply = await _channel.SendFrameAsync(catString, expectReply);
+            if (!string.IsNullOrEmpty(reply))
+                HandleIncomingData(reply);
+        }
 
         /// <summary>
         /// Instantiates the CAT manager engine.
@@ -586,18 +702,15 @@ namespace FT891S_CatControl
             string paramsClean = (manualParameters ?? "").Replace(";", "").Trim();
             string catString = $"{opCode.ToUpper()}{paramsClean};";
 
-            // 3. Serial Port Communication
-            if (mainWindow.fT891S_SerialPort._port != null &&
-                mainWindow.fT891S_SerialPort._port.IsOpen)
-            {
-                mainWindow.fT891S_SerialPort._port.Write(catString);
-            }
+            // 3. Transport: this overload is used for reads (opcode + selector digit),
+            //    so a request/response channel should wait for the reply.
+            await SendThroughChannelAsync(catString, expectReply: true);
 
             // 4. Maintenance & UI Counters (Matching your pattern)
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
             {
-                Console.Write(">");
-                Console.WriteLine(catString);
+                Log.Debug(">");
+                Log.Debug(catString);
             }
 
             mainWindow.packetManagement.currentSendCATCommand = catString;
@@ -621,16 +734,13 @@ namespace FT891S_CatControl
 
             string catString = opCode.Trim().ToUpper() + ";";
 
-            if (mainWindow.fT891S_SerialPort._port != null &&
-                mainWindow.fT891S_SerialPort._port.IsOpen)
-            {
-                mainWindow.fT891S_SerialPort._port.Write(catString);
-            }
+            // Bare opcode: a query. Wait for the reply on a request/response channel.
+            await SendThroughChannelAsync(catString, expectReply: true);
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
             {
-                Console.Write(">");
-                Console.WriteLine(catString);
+                Log.Debug(">");
+                Log.Debug(catString);
             }
 
             mainWindow.packetManagement.currentSendCATCommand = catString;
@@ -665,37 +775,36 @@ namespace FT891S_CatControl
             // ======================================================
             // LOCAL STATE UPDATE (NO RADIO REQUIRED)
             // ======================================================
-            if (cmd is FT891S_CatCommand<int> cmdInt)
+            // RM is a *read* (its "value" is only the meter selector), so applying its
+            // outgoing values would overwrite the live reading with 0 every poll and make
+            // the meter flicker. The real reading arrives in the reply — skip the optimism.
+            if (opCode != "RM")
             {
-                cmdInt.ApplyOutgoingValues(values);
-            }
-            else if (cmd is FT891S_CatCommand<long> cmdLong)
-            {
-                cmdLong.ApplyOutgoingValues(values);
-            }
-            else if (cmd is FT891S_CatCommand<ModeResult> cmdMode)
-            {
-                cmdMode.ApplyOutgoingValues(values);
-            }
-            else if (cmd is FT891S_CatCommand<AgcResult> cmdAgc)
-            {
-                cmdAgc.ApplyOutgoingValues(values);
-            }
-            else if (cmd is FT891S_CatCommand<MeterResult> cmdMeter)
-            {
-                cmdMeter.ApplyOutgoingValues(values);
+                if (cmd is FT891S_CatCommand<int> cmdInt)
+                {
+                    cmdInt.ApplyOutgoingValues(values);
+                }
+                else if (cmd is FT891S_CatCommand<long> cmdLong)
+                {
+                    cmdLong.ApplyOutgoingValues(values);
+                }
+                else if (cmd is FT891S_CatCommand<ModeResult> cmdMode)
+                {
+                    cmdMode.ApplyOutgoingValues(values);
+                }
+                else if (cmd is FT891S_CatCommand<AgcResult> cmdAgc)
+                {
+                    cmdAgc.ApplyOutgoingValues(values);
+                }
             }
 
-            if (mainWindow.fT891S_SerialPort._port != null &&
-                mainWindow.fT891S_SerialPort._port.IsOpen)
-            {
-                mainWindow.fT891S_SerialPort._port.Write(catString);
-            }
+            // Command carries values: a set. Write-only on a request/response channel.
+            await SendThroughChannelAsync(catString, expectReply: false);
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
             {
-                Console.Write(">");
-                Console.WriteLine(catString);
+                Log.Debug(">");
+                Log.Debug(catString);
             }
 
             mainWindow.packetManagement.currentSendCATCommand = catString;
@@ -705,7 +814,7 @@ namespace FT891S_CatControl
                 await Task.Delay(delayMs);
         }
 
-        private void DoTranceiverMode_Main()
+        private void DoTransceiverMode_Main()
         {
             mainWindow.frequencyManagement.SetFrequencyUI(MemorySlot.MemorySlots.VFO_A, currentRadioState.VfoAFrequency, mainWindow.MainFrequencyTextBlock);
 
@@ -736,7 +845,7 @@ namespace FT891S_CatControl
                     mainWindow.sprite.GenerateCombinedSignalSprite(Convert.ToByte(currentRadioState.CurrentMeterReading), 299, SimulatedWaterfall.currentBandScopeSpriteRectangleWidth, 1 );
                     if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
                     {
-                        Console.WriteLine("meterReading = " + currentRadioState.CurrentMeterReading);
+                        Log.Debug("meterReading = " + currentRadioState.CurrentMeterReading);
                     }
 
                     break;
@@ -753,7 +862,7 @@ namespace FT891S_CatControl
 
                     if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
                     {
-                        Console.WriteLine("meterReading = " + currentRadioState.CurrentMeterReading);
+                        Log.Debug("meterReading = " + currentRadioState.CurrentMeterReading);
                     }
 
                     break;
@@ -766,9 +875,9 @@ namespace FT891S_CatControl
                 case MeterTypes.PO:
                     mainWindow.UpdateMeter(mainWindow.POBarGraphRectangle, currentRadioState.CurrentMeterReading);
                     if (currentRadioState.CurrentMeterReading > 0)
-                        mainWindow.UpdateTranceiverTXRXState(TranceiverStates.RadioTXOn);
+                        mainWindow.UpdateTransceiverTXRXState(TransceiverStates.RadioTXOn);
                     else
-                        mainWindow.UpdateTranceiverTXRXState(TranceiverStates.RadioTXOff);
+                        mainWindow.UpdateTransceiverTXRXState(TransceiverStates.RadioTXOff);
 
                     mainWindow.SignalMeter.Value = currentRadioState.CurrentMeterReading;
                     break;
@@ -783,7 +892,7 @@ namespace FT891S_CatControl
             //RM READ METER
 
             //BY BUSY
-            if (currentRadioState.OperatingMode == RadioMode.FM && mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+            if (currentRadioState.OperatingMode == RadioMode.FM && mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
             {
                 if (currentRadioState.BusyMode == 0)
                     SetRigLEDColor(mainWindow, RigLEDColors.LightGray);
@@ -825,20 +934,30 @@ namespace FT891S_CatControl
         {
             if (string.IsNullOrEmpty(serialMessageLine)) return;
 
+            // This method touches WPF controls directly (DoTransceiverMode_Main and the
+            // switch below). The serial channel already marshals here, but the FT891.Core
+            // channel returns replies on a thread-pool thread — so bounce to the UI thread
+            // if we are not already on it, or WPF throws a cross-thread exception.
+            if (_uiDispatcher != null && !_uiDispatcher.CheckAccess())
+            {
+                _uiDispatcher.Invoke(() => HandleIncomingData(serialMessageLine));
+                return;
+            }
+
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.CurrentDebug)
             {
-                Console.Write("<");
-                Console.WriteLine(serialMessageLine);
+                Log.Debug("<");
+                Log.Debug(serialMessageLine);
             }
 
             // Routes through layouts and updates global properties safely on your UI Thread
             FT891S_CatCommandTypes.ProcessIncomingRadioData(serialMessageLine, _uiDispatcher);
 
-            DoTranceiverMode_Main();
+            DoTransceiverMode_Main();
 
-            switch (mainWindow.tranceiverDisplayModes.CurrentTranceiverMode.ID)
+            switch (mainWindow.tranceiverDisplayModes.CurrentTransceiverMode.ID)
             {
-                case TranceiverModes.BootUp:
+                case TransceiverModes.BootUp:
                     if (currentRadioState.RadioID == 650)
                     {
                         mainWindow.RadioIDTextBlock.Text = "FT-891";
@@ -850,21 +969,21 @@ namespace FT891S_CatControl
                         mainWindow.RadioIDAmberLED.Opacity = 0.2;
                     }
                     break;
-                case TranceiverModes.MainWaterfall:
+                case TransceiverModes.MainWaterfall:
                   
                     break;
-                case TranceiverModes.StationScope:
+                case TransceiverModes.StationScope:
                     if (!(mainWindow.stationSeek.IsScanning))
                     {
                         //mainWindow.frequencyManagement.SetFrequencyUI(MemorySlot.MemorySlots.VFO_A, FrequencyLocations.RXFrequencyHz, currentRadioState.VfoAFrequency, mainWindow.MainFrequencyTextBlock);
                         //mainWindow.LargeFrequencyDisplay.Frequency = currentRadioState.VfoAFrequency;
                     }
                     break;
-                case TranceiverModes.NoiseFilters:
+                case TransceiverModes.NoiseFilters:
                     //mainWindow.frequencyManagement.SetFrequency(MemorySlot.MemorySlots.VFO_A, FrequencyLocations.RXFrequencyHz, currentRadioState.VfoAFrequency, mainWindow.MainFrequencyTextBlock);
                     //mainWindow.LargeFrequencyDisplay.Frequency = currentRadioState.VfoAFrequency;
                     break;
-                case TranceiverModes.MorseCode:
+                case TransceiverModes.MorseCode:
                     //mainWindow.frequencyManagement.SetFrequency(MemorySlot.MemorySlots.VFO_A, FrequencyLocations.RXFrequencyHz, currentRadioState.VfoAFrequency, mainWindow.MainFrequencyTextBlock);
                     //mainWindow.LargeFrequencyDisplay.Frequency = currentRadioState.VfoAFrequency;
                     break;
@@ -872,28 +991,25 @@ namespace FT891S_CatControl
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.Write("currentRadioState.VfoAFrequency = ");
-                Console.WriteLine(currentRadioState.VfoAFrequency);
-                Console.Write("currentRadioState.OperatingMode = ");
-                Console.WriteLine(currentRadioState.OperatingMode);
-                Console.Write("currentRadioState.ActiveMeterType = ");
-                Console.WriteLine(currentRadioState.ActiveMeterType);
-                Console.Write("currentRadioState.CurrentMeterReading = ");
-                Console.WriteLine(currentRadioState.CurrentMeterReading);
-                Console.Write("currentRadioState.BusyMode = ");
-                Console.WriteLine(currentRadioState.BusyMode);
-                Console.Write("currentRadioState.TXPowerWatts = ");
-                Console.WriteLine(currentRadioState.TXPowerWatts);
+                Log.Debug("currentRadioState.VfoAFrequency = ");
+                Log.Debug(currentRadioState.VfoAFrequency);
+                Log.Debug("currentRadioState.OperatingMode = ");
+                Log.Debug(currentRadioState.OperatingMode);
+                Log.Debug("currentRadioState.ActiveMeterType = ");
+                Log.Debug(currentRadioState.ActiveMeterType);
+                Log.Debug("currentRadioState.CurrentMeterReading = ");
+                Log.Debug(currentRadioState.CurrentMeterReading);
+                Log.Debug("currentRadioState.BusyMode = ");
+                Log.Debug(currentRadioState.BusyMode);
+                Log.Debug("currentRadioState.TXPowerWatts = ");
+                Log.Debug(currentRadioState.TXPowerWatts);
             }
 
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                // FIX: Pass the raw string line parameter down to the FPS calculation directly
-                mainWindow.packetManagement.UpdateReceiveFPS(serialMessageLine);
-            });
+            // Already on the UI thread (guaranteed by the guard at the top of this method).
+            mainWindow.packetManagement.UpdateReceiveFPS(serialMessageLine);
         }
 
-        public bool OutGoingDataLoop_IsRunning = false;
+        public bool OutGoingDataLoop_IsRunning { get; set; } = false;
         public void StartOutgoingDataLoop()
         {
             if (OutGoingDataLoop_IsRunning) return;
@@ -901,7 +1017,8 @@ namespace FT891S_CatControl
             mainWindow.SendOnOffTextBlock.Text = "ON";
 
             OutGoingDataLoop_IsRunning = true;
-            
+
+            _serialCts?.Dispose();
             _serialCts = new CancellationTokenSource();
             _serialTask = Task.Run(() => OutgoingDataLoop(_serialCts.Token));
         }
@@ -948,7 +1065,7 @@ namespace FT891S_CatControl
                 await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.PO }, 5);
 
 
-                if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                 {
                     await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.DependsOnFrontPanelMETER }, 5);
                 }
@@ -956,69 +1073,69 @@ namespace FT891S_CatControl
                 switch (packet)
                 {
                     case 0:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.DependsOnFrontPanelMETER_PO_COMP_ALC_SWR_ID }, 5);
                         }
                         break;
                     case 1:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.COMP }, 5);
                         }
                         break;
                     case 2:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.ALC }, 5);
                         }
                         break;
                     case 3:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.PO }, 5);
                         }
                         break;
                     case 4:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.SWR }, 5);
                         }
                         break;
                     case 5:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOn)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOn)
                         {
                             await SendCatCommandAsync("RM", new object[] { (int)MeterTypes.ID }, 5);
                         }
                         break;
                     case 6:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                         {
                             await SendCatCommandAsync("AG", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                         }
                         break;
                     case 7:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                         {
                             await SendCatCommandAsync("RG", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                         }
                         break;
                     case 8:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                         {
                             await SendCatCommandAsync("NB", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                             await SendCatCommandAsync("NL", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                         }
                         break;
                     case 9:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                         {
                             await SendCatCommandAsync("NR", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                             await SendCatCommandAsync("RL", "0", mainWindow._catManager.OutGoingDataLoopDelay);
                         }
                         break;
                     case 10:
-                        if (mainWindow.TranceiverTXRXState == TranceiverStates.RadioTXOff)
+                        if (mainWindow.TransceiverTXRXState == TransceiverStates.RadioTXOff)
                         {
                             await SendCatCommandAsync("FS", mainWindow._catManager.OutGoingDataLoopDelay);
                         }
@@ -1046,35 +1163,58 @@ namespace FT891S_CatControl
             }
         }
 
-        public int OutGoingDataLoopDelay = 5;
+        public int OutGoingDataLoopDelay { get; set; } = 5;
         public async Task OutgoingDataLoop(CancellationToken token)
         {
             if (!(OutGoingDataLoop_IsRunning)) return;
 
             int packet = 0;
 
-            while (!token.IsCancellationRequested)
+            // Always clear the running flag on exit so StartOutgoingDataLoop can recover;
+            // otherwise a single unhandled fault would freeze polling until an app restart.
+            try
             {
-                if (packet == 11)
-                    packet = 0;
-
-                await MainWaterfallOutGoingData(packet);
-
-                switch (mainWindow.tranceiverDisplayModes.CurrentTranceiverMode.ID)
+                while (!token.IsCancellationRequested)
                 {
-                    case TranceiverModes.BootUp:
-                        await SendCatCommandAsync("ID", OutGoingDataLoopDelay);
-                        break;
-                    case TranceiverModes.MainWaterfall:
-                        break;
-                    case TranceiverModes.StationScope:
-                        break;
-                    case TranceiverModes.NoiseFilters:
-                        break;
-                    case TranceiverModes.MorseCode:
-                        break;
+                    if (packet == 11)
+                        packet = 0;
+
+                    try
+                    {
+                        await MainWaterfallOutGoingData(packet);
+
+                        switch (mainWindow.tranceiverDisplayModes.CurrentTransceiverMode.ID)
+                        {
+                            case TransceiverModes.BootUp:
+                                await SendCatCommandAsync("ID", OutGoingDataLoopDelay);
+                                break;
+                            case TransceiverModes.MainWaterfall:
+                                break;
+                            case TransceiverModes.StationScope:
+                                break;
+                            case TransceiverModes.NoiseFilters:
+                                break;
+                            case TransceiverModes.MorseCode:
+                                break;
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break; // normal shutdown
+                    }
+                    catch (Exception ex)
+                    {
+                        // A transient fault (malformed frame, a dropped port) must not kill
+                        // the loop — log and keep polling.
+                        Log.Warn($"Outgoing poll iteration failed: {ex.Message}");
+                        await Task.Delay(50, token);
+                    }
+                    packet++;
                 }
-                packet++;
+            }
+            finally
+            {
+                OutGoingDataLoop_IsRunning = false;
             }
         }
 

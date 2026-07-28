@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>YAESU_FT_891_Front_End</RootNamespace>
+    <AssemblyName>YAESU FT-891 Front End</AssemblyName>
+    <!-- Keep the hand-written Properties\AssemblyInfo.cs; do not auto-generate a second one. -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <Deterministic>true</Deterministic>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- Vendored FT891.Core library (lib/) is its own project; keep its sources out of
+       this project's compile so they are not double-compiled. -->
+  <ItemGroup>
+    <Compile Remove="lib/**/*.cs" />
+    <Page Remove="lib/**/*.xaml" />
+    <None Remove="lib/**/*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="lib/FT891.Core/FT891.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FontAwesome.WPF" Version="4.7.0.9" />
+    <PackageReference Include="MahApps.Metro" Version="1.5.0" />
+    <PackageReference Include="NAudio" Version="2.3.0" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.9" />
+    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+    <!-- net48 reference assemblies so the project builds with only the dotnet SDK
+         installed (no Visual Studio / targeting pack required). -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Framework assemblies the SDK does not reference by default for net48. -->
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <!-- WPF does not auto-include image assets; declare the skin artwork explicitly. -->
+  <ItemGroup>
+    <Resource Include="Images\**\*.png" />
+    <Resource Include="Fonts\ShareTechMono-Regular.ttf" />
+  </ItemGroup>
+
+</Project>

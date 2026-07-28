@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>FT891.Core</RootNamespace>
+    <AssemblyName>FT891.Core</AssemblyName>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    <!-- Ship the XML doc file so NuGet consumers get IntelliSense. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- NuGet package metadata. Version is the local-pack default; the publish
+       workflow overrides it with the GitHub Release tag (e.g. v1.2.0 -> 1.2.0).
+       Symbols are embedded in the DLL because GitHub Packages has no symbol
+       server, so a separate .snupkg would be pointless. -->
+  <PropertyGroup>
+    <PackageId>FT891.Core</PackageId>
+    <!-- 2.1.0: protocol realignment to the real Yaesu FT-891 CAT spec (1909-C):
+         delimiter-driven reads, corrected frame layouts (IF/OI/MR are 28 bytes,
+         no TX/split flags in IF), TX via TX;, clarifier via RT/RC/RU/RD, and
+         several reshaped APIs (attenuator, dimmer, contour, repeater shift,
+         speech-processor level). -->
+    <Version>2.1.0</Version>
+    <Authors>MarkS0485</Authors>
+    <Description>A .NET client for the Yaesu FT-891 transceiver's CAT serial protocol: a delimiter-driven I/O engine aligned to the official CAT reference (1909-C), a serial-or-TCP transport abstraction, and an async command interface (ICatInterface / FT891Cat).</Description>
+    <PackageTags>yaesu;ft-891;ft891;cat;hamradio;amateur-radio;transceiver;serial;rs232</PackageTags>
+    <RepositoryUrl>https://github.com/MarkS0485/FT891-Interface</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/MarkS0485/FT891-Interface</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <Copyright>Copyright (C) 2026 MarkS0485</Copyright>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

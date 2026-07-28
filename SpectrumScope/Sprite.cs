@@ -11,22 +11,28 @@ namespace YAESU_FT_891_Front_End
     public class Sprite
     {
         private MainWindow mainWindow;
-        private Canvas historyCanvas;
         private Canvas bandScopeCanvas;
-        private double ypos = 0;
-        private const double LineHeight = 1; // Height of each waterfall step
-        private double MaxHeight = 54; // Wrap-around point
 
         private byte _lastSignalStrength = 0;
         private double _rippleIntensity = 1.0; // Acts as our kinetic energy tracker
 
+        // Shared, frozen brushes for the reactive burst coloring (reused across every block)
+        private static readonly Brush DodgerBlueBrush = CreateFrozenBrush(Colors.DodgerBlue);
+        private static readonly Brush GoldBrush = CreateFrozenBrush(Colors.Gold);
+        private static readonly Brush DarkOrangeBrush = CreateFrozenBrush(Colors.DarkOrange);
+        private static readonly Brush RedBrush = CreateFrozenBrush(Colors.Red);
+
+        private static Brush CreateFrozenBrush(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
         public Sprite(MainWindow mainWindow, Canvas historyCanvas, Canvas bandScopeCanvas)
         {
             this.mainWindow = mainWindow;
-            this.historyCanvas = historyCanvas;
             this.bandScopeCanvas = bandScopeCanvas;
-
-            MaxHeight = mainWindow.WaterfallCanvas.Height;
         }
 
         public void GenerateCombinedSignalSprite(byte signalStrength, double xCenter, double maxSpanWidth, double heightMultiplier)
@@ -97,32 +103,32 @@ namespace YAESU_FT_891_Front_End
                 double layerWidth = Math.Max(4.0, baseWidth * widthScale);
 
                 // B. REACTIVE BURST COLORING
-                Color blockColor;
+                Brush blockBrush;
                 double blueCeiling = 0.35 * (1.0 - (signalRatio * 0.2));
                 double goldCeiling = 0.65 * (1.0 - (signalRatio * 0.2));
                 double orangeCeiling = 0.85 * (1.0 - (signalRatio * 0.1));
 
                 if (localProgress < blueCeiling)
                 {
-                    blockColor = Colors.DodgerBlue;
+                    blockBrush = DodgerBlueBrush;
                 }
                 else if (localProgress < goldCeiling)
                 {
-                    blockColor = Colors.Gold;
+                    blockBrush = GoldBrush;
                 }
                 else if (localProgress < orangeCeiling)
                 {
-                    blockColor = Colors.DarkOrange;
+                    blockBrush = DarkOrangeBrush;
                 }
                 else
                 {
-                    blockColor = Colors.Red;
+                    blockBrush = RedBrush;
                 }
 
                 // C. CREATE POLYGON SEGMENT
                 Polygon blockPolygon = new Polygon
                 {
-                    Fill = new SolidColorBrush(blockColor),
+                    Fill = blockBrush,
                     Opacity = signalRatio,
                     Points = new PointCollection
             {
@@ -153,13 +159,6 @@ namespace YAESU_FT_891_Front_End
                     canvas.Children.RemoveAt(i);
                 }
             }
-        }
-
-        public static double ByteToOpacity(byte value)
-        {
-            const double minOpacity = 0.4;
-            const double maxOpacity = 1.0;
-            return minOpacity + (value / 255.0) * (maxOpacity - minOpacity);
         }
     }
 }

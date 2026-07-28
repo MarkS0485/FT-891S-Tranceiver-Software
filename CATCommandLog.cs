@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
-using static YAESU_FT_891_Front_End.TranceiverDisplayModes;
+using static YAESU_FT_891_Front_End.TransceiverDisplayModes;
 using YAESU_FT_891_Front_End.Models;
 
 namespace YAESU_FT_891_Front_End
@@ -36,7 +36,7 @@ namespace YAESU_FT_891_Front_End
             CreateCATCommandLog(a);
             CreateCATCommandLog(b);
 
-            //SwitchToADisplayMode(mainWindow.TabControlTabControl, TranceiverModes.CatCommandLog, mainWindow.TranceiverModeLabel);
+            //SwitchToADisplayMode(mainWindow.TabControlTabControl, TransceiverModes.CatCommandLog, mainWindow.TransceiverModeLabel);
         }
 
         public void CreateCATCommandLog(CATCommandLogClass catCommandLogClass)
@@ -44,7 +44,7 @@ namespace YAESU_FT_891_Front_End
             cATCommandLogList.Add(catCommandLogClass);
             mainWindow.CATCommandLogListView.Items.Add(catCommandLogClass);
 
-            Console.WriteLine("CreateCATCommandLog");
+            Log.Debug("CreateCATCommandLog");
         }
     }
 }

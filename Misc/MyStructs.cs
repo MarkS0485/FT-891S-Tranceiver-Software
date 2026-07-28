@@ -42,7 +42,7 @@ namespace YAESU_FT_891_Front_End
             public const byte IDD = 7;
         }
 
-        public struct TranceiverStates
+        public struct TransceiverStates
         {
             public const byte RadioTXOff = 0;
             public const byte RadioTXOff2 = 1;

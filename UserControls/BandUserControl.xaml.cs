@@ -52,8 +52,8 @@ namespace YAESU_FT_891_Front_End
         }
         // ----------------------------------
 
-        public static byte currentBand = Bands._14;
-        public static long currentBandFrequency = 14000000;
+        public byte currentBand = Bands._14;
+        public long currentBandFrequency = 14000000;
 
         public BandUserControl()
         {
@@ -174,7 +174,10 @@ namespace YAESU_FT_891_Front_End
                     _70GENTextBlock.Foreground = new SolidColorBrush(Colors.White);
                     break;
                 case Bands._MW:
-                    break;
+                    // Unsupported band: no defined frequency/highlight. Return before the
+                    // post-switch event-raise so we never emit a BandChanged with a stale
+                    // frequency and no band highlighted.
+                    return;
                 default:
                     currentBandFrequency = 14000000;
                     _14Border.Background = new SolidColorBrush(Colors.DodgerBlue);
@@ -187,7 +190,7 @@ namespace YAESU_FT_891_Front_End
             // --- RAISE EVENT UP TO MAINWINDOW ---
             RaiseEvent(new BandChangedEventArgs(BandChangedEvent, currentBand, currentBandFrequency));
 
-            FadoutUserControl(this);
+            FadeOutUserControl(this);
         }
     }
 }

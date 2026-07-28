@@ -84,8 +84,10 @@ namespace Event_Horizon
                     }
                 }
             }
-            catch
-            { }
+            catch (Exception ex)
+            {
+                YAESU_FT_891_Front_End.Log.Debug($"Notification sound failed: {ex.Message}");
+            }
             if (!found)
                 SystemSounds.Beep.Play(); // consolation prize
         }

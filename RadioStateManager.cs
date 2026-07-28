@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using YAESU_FT_891_Front_End;
 
 public static class RadioStateManager
 {
@@ -26,12 +27,19 @@ public static class RadioStateManager
 
             var options = new JsonSerializerOptions { WriteIndented = true };
             string jsonString = JsonSerializer.Serialize(state, options);
-            File.WriteAllText(FilePath, jsonString);
+
+            // Write atomically: a crash/power-loss mid-write must not leave a half-written
+            // radiostate.json that fails to parse on next launch (losing all settings).
+            string tempPath = FilePath + ".tmp";
+            File.WriteAllText(tempPath, jsonString);
+            if (File.Exists(FilePath))
+                File.Replace(tempPath, FilePath, null);
+            else
+                File.Move(tempPath, FilePath);
         }
         catch (Exception ex)
         {
-            // Handle or log exception (e.g., file permissions error)
-            Console.WriteLine($"Failed to save state: {ex.Message}");
+            Log.Warn($"Failed to save radio state: {ex.Message}");
         }
     }
 
@@ -54,8 +62,7 @@ public static class RadioStateManager
         }
         catch (Exception ex)
         {
-            // Handle or log exception (e.g., corrupted JSON file)
-            Console.WriteLine($"Failed to load state: {ex.Message}");
+            Log.Warn($"Failed to load radio state: {ex.Message}");
         }
 
         // Return a fresh state with default values if loading fails or file is missing

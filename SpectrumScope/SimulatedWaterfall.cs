@@ -1,17 +1,12 @@
 ﻿using MahApps.Metro.Controls;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
-using System.Xml.Linq;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 using static YAESU_FT_891_Front_End.SimulatedWaterfall;
 using static YAESU_FT_891_Front_End.Animations;
 
@@ -80,6 +75,25 @@ namespace YAESU_FT_891_Front_End
         public static Double currentRedCursorPosition = RedCursorCenterPosition;
         public bool maxLeftPositionReached = false;
         public bool maxRightPositionReached = false;
+
+        // Frozen, shared brushes for the SPAN/SPEED selector chips.
+        // Freezing makes them immutable/thread-safe and avoids allocating a new
+        // SolidColorBrush on every reset/highlight pass.
+        private static readonly SolidColorBrush LightGrayBrush = CreateFrozenBrush(Colors.LightGray);
+        private static readonly SolidColorBrush BlackBrush = CreateFrozenBrush(Colors.Black);
+        private static readonly SolidColorBrush DodgerBlueBrush = CreateFrozenBrush(Colors.DodgerBlue);
+        private static readonly SolidColorBrush WhiteBrush = CreateFrozenBrush(Colors.White);
+
+        private static SolidColorBrush CreateFrozenBrush(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        // Single-instance gate for the red-cursor extra stem so at most one
+        // animated stem exists at a time during fast tuning.
+        private Polygon currentRedCursorExtraStem;
 
         MainWindow mainWindow;
         FrequencyManagement frequencyManagement;
@@ -205,82 +219,82 @@ namespace YAESU_FT_891_Front_End
                 case SimulatedWaterfallButtons.EXPAND:
                     break;
                 case SimulatedWaterfallButtons.SPAN:
-                    mainWindow._1kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._1kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._1kBorder.Background = LightGrayBrush;
+                    mainWindow._1kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._2kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._2kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._2kBorder.Background = LightGrayBrush;
+                    mainWindow._2kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._5kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._5kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._5kBorder.Background = LightGrayBrush;
+                    mainWindow._5kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._10kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._10kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._10kBorder.Background = LightGrayBrush;
+                    mainWindow._10kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._20kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._20kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._20kBorder.Background = LightGrayBrush;
+                    mainWindow._20kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._50kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._50kBorder.Background = LightGrayBrush;
+                    mainWindow._50kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._100kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._100kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._100kBorder.Background = LightGrayBrush;
+                    mainWindow._100kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._200kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._200kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._200kBorder.Background = LightGrayBrush;
+                    mainWindow._200kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._500kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._500kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._500kBorder.Background = LightGrayBrush;
+                    mainWindow._500kTextBlock.Foreground = BlackBrush;
 
-                    mainWindow._1000kBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow._1000kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow._1000kBorder.Background = LightGrayBrush;
+                    mainWindow._1000kTextBlock.Foreground = BlackBrush;
                     
                     switch (currentFrequencySpan)
                     {
                         case FrequencySpans._1K:
-                            mainWindow._1kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._1kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._1kBorder.Background = DodgerBlueBrush;
+                            mainWindow._1kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._2K:
-                            mainWindow._2kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._2kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._2kBorder.Background = DodgerBlueBrush;
+                            mainWindow._2kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._5K:
-                            mainWindow._5kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._5kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._5kBorder.Background = DodgerBlueBrush;
+                            mainWindow._5kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._10K:
-                            mainWindow._10kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._10kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._10kBorder.Background = DodgerBlueBrush;
+                            mainWindow._10kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._20K:
-                            mainWindow._20kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._20kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._20kBorder.Background = DodgerBlueBrush;
+                            mainWindow._20kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._50K:
-                            mainWindow._50kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._50kBorder.Background = DodgerBlueBrush;
+                            mainWindow._50kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._100K:
-                            mainWindow._100kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._100kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._100kBorder.Background = DodgerBlueBrush;
+                            mainWindow._100kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._200K:
-                            mainWindow._200kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._200kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._200kBorder.Background = DodgerBlueBrush;
+                            mainWindow._200kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._500K:
-                            mainWindow._500kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._500kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._500kBorder.Background = DodgerBlueBrush;
+                            mainWindow._500kTextBlock.Foreground = WhiteBrush;
                             break;
                         case FrequencySpans._1000K:
-                            mainWindow._1000kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._1000kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._1000kBorder.Background = DodgerBlueBrush;
+                            mainWindow._1000kTextBlock.Foreground = WhiteBrush;
                             break;
                         default:
                             currentFrequencySpan = FrequencySpans._50K;
-                            mainWindow._50kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow._50kBorder.Background = DodgerBlueBrush;
+                            mainWindow._50kTextBlock.Foreground = WhiteBrush;
                             break;
                     }
 
@@ -292,58 +306,58 @@ namespace YAESU_FT_891_Front_End
                     }
                     else
                     {
-                        FadoutBorderWindow(mainWindow.SpanPopupWindowBorder, 0);
+                        FadeOutBorderWindow(mainWindow.SpanPopupWindowBorder, 0);
                     }
                     break;
                 case SimulatedWaterfallButtons.SPEED:
-                    mainWindow.Slow1Border.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.Slow1TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.Slow1Border.Background = LightGrayBrush;
+                    mainWindow.Slow1TextBlock.Foreground = BlackBrush;
 
-                    mainWindow.Slow2Border.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.Slow2TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.Slow2Border.Background = LightGrayBrush;
+                    mainWindow.Slow2TextBlock.Foreground = BlackBrush;
 
-                    mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.Fast1Border.Background = LightGrayBrush;
+                    mainWindow.Fast1TextBlock.Foreground = BlackBrush;
 
-                    mainWindow.Fast2Border.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.Fast2TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.Fast2Border.Background = LightGrayBrush;
+                    mainWindow.Fast2TextBlock.Foreground = BlackBrush;
 
-                    mainWindow.Fast3Border.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.Fast3TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.Fast3Border.Background = LightGrayBrush;
+                    mainWindow.Fast3TextBlock.Foreground = BlackBrush;
 
-                    mainWindow.StopBorder.Background = new SolidColorBrush(Colors.LightGray);
-                    mainWindow.StopTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+                    mainWindow.StopBorder.Background = LightGrayBrush;
+                    mainWindow.StopTextBlock.Foreground = BlackBrush;
 
                     switch (currentSpeed)
                     {
                         case Speeds.Slow1:
-                            mainWindow.Slow1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Slow1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Slow1Border.Background = DodgerBlueBrush;
+                            mainWindow.Slow1TextBlock.Foreground = WhiteBrush;
                             break;
                         case Speeds.Slow2:
-                            mainWindow.Slow2Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Slow2TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Slow2Border.Background = DodgerBlueBrush;
+                            mainWindow.Slow2TextBlock.Foreground = WhiteBrush;
                             break;
                         case Speeds.Fast1:
-                            mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Fast1Border.Background = DodgerBlueBrush;
+                            mainWindow.Fast1TextBlock.Foreground = WhiteBrush;
                             break;
                         case Speeds.Fast2:
-                            mainWindow.Fast2Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Fast2TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Fast2Border.Background = DodgerBlueBrush;
+                            mainWindow.Fast2TextBlock.Foreground = WhiteBrush;
                             break;
                         case Speeds.Fast3:
-                            mainWindow.Fast3Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Fast3TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Fast3Border.Background = DodgerBlueBrush;
+                            mainWindow.Fast3TextBlock.Foreground = WhiteBrush;
                             break;
                         case Speeds.Stop:
-                            mainWindow.StopBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.StopTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.StopBorder.Background = DodgerBlueBrush;
+                            mainWindow.StopTextBlock.Foreground = WhiteBrush;
                             break;
                         default:
                             currentSpeed = Speeds.Fast1;
-                            mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                            mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                            mainWindow.Fast1Border.Background = DodgerBlueBrush;
+                            mainWindow.Fast1TextBlock.Foreground = WhiteBrush;
                             break;
                     }
 
@@ -355,16 +369,16 @@ namespace YAESU_FT_891_Front_End
                     }
                     else
                     {
-                        FadoutBorderWindow(mainWindow.SpeedPopupWindowBorder, 0);
+                        FadeOutBorderWindow(mainWindow.SpeedPopupWindowBorder, 0);
                     }
                     break;
                 case SimulatedWaterfallButtons.START:
                     mainWindow.waterFallSweep.ScopeOnOff = false;
-                    mainWindow.waterFallSweep.ToggleSweepOnOff();
+                    _ = mainWindow.waterFallSweep.ToggleSweepOnOff().ContinueWith(t => YAESU_FT_891_Front_End.Log.Debug(t.Exception?.Message), TaskContinuationOptions.OnlyOnFaulted);
                     break;
                 case SimulatedWaterfallButtons.STOP:
                     mainWindow.waterFallSweep.ScopeOnOff = true;
-                    mainWindow.waterFallSweep.ToggleSweepOnOff();
+                    _ = mainWindow.waterFallSweep.ToggleSweepOnOff().ContinueWith(t => YAESU_FT_891_Front_End.Log.Debug(t.Exception?.Message), TaskContinuationOptions.OnlyOnFaulted);
                     break;
                 default:
 
@@ -374,35 +388,35 @@ namespace YAESU_FT_891_Front_End
 
         public void ChangeSpanFrequency(byte frequencySpan)
         {
-            mainWindow._1kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._1kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._1kBorder.Background = LightGrayBrush;
+            mainWindow._1kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._2kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._2kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._2kBorder.Background = LightGrayBrush;
+            mainWindow._2kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._5kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._5kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._5kBorder.Background = LightGrayBrush;
+            mainWindow._5kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._10kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._10kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._10kBorder.Background = LightGrayBrush;
+            mainWindow._10kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._20kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._20kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._20kBorder.Background = LightGrayBrush;
+            mainWindow._20kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._50kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._50kBorder.Background = LightGrayBrush;
+            mainWindow._50kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._100kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._100kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._100kBorder.Background = LightGrayBrush;
+            mainWindow._100kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._200kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._200kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._200kBorder.Background = LightGrayBrush;
+            mainWindow._200kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._500kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._500kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._500kBorder.Background = LightGrayBrush;
+            mainWindow._500kTextBlock.Foreground = BlackBrush;
 
-            mainWindow._1000kBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow._1000kTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow._1000kBorder.Background = LightGrayBrush;
+            mainWindow._1000kTextBlock.Foreground = BlackBrush;
 
             switch (frequencySpan)
             {
@@ -411,8 +425,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 1000;
                     currentFrequencySpanRectangleWidth = 276;
                     currentBandScopeSpriteRectangleWidth = 800;
-                    mainWindow._1kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._1kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._1kBorder.Background = DodgerBlueBrush;
+                    mainWindow._1kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "1kHz";
                     break;
                 case FrequencySpans._2K:
@@ -420,8 +434,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 2000;
                     currentFrequencySpanRectangleWidth = 138;
                     currentBandScopeSpriteRectangleWidth = 700;
-                    mainWindow._2kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._2kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._2kBorder.Background = DodgerBlueBrush;
+                    mainWindow._2kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "2kHz";
                     break;
                 case FrequencySpans._5K:
@@ -429,8 +443,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 5000;
                     currentFrequencySpanRectangleWidth = 56;
                     currentBandScopeSpriteRectangleWidth = 600;
-                    mainWindow._5kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._5kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._5kBorder.Background = DodgerBlueBrush;
+                    mainWindow._5kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "5kHz";
                     break;
                 case FrequencySpans._10K:
@@ -438,8 +452,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 10000;
                     currentFrequencySpanRectangleWidth = 28;
                     currentBandScopeSpriteRectangleWidth =300;
-                    mainWindow._10kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._10kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._10kBorder.Background = DodgerBlueBrush;
+                    mainWindow._10kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "10kHz";
                     break;
                 case FrequencySpans._20K:
@@ -447,8 +461,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 20000;
                     currentFrequencySpanRectangleWidth = 15;
                     currentBandScopeSpriteRectangleWidth = 150;
-                    mainWindow._20kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._20kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._20kBorder.Background = DodgerBlueBrush;
+                    mainWindow._20kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "20kHz";
                     break;
                 case FrequencySpans._50K:
@@ -456,8 +470,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 50000;
                     currentFrequencySpanRectangleWidth = 6;
                     currentBandScopeSpriteRectangleWidth = 70;
-                    mainWindow._50kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._50kBorder.Background = DodgerBlueBrush;
+                    mainWindow._50kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "50kHz";
                     break;
                 case FrequencySpans._100K:
@@ -465,8 +479,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 100000;
                     currentFrequencySpanRectangleWidth = 3;
                     currentBandScopeSpriteRectangleWidth = 35;
-                    mainWindow._100kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._100kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._100kBorder.Background = DodgerBlueBrush;
+                    mainWindow._100kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "100kHz";
                     break;
                 case FrequencySpans._200K:
@@ -474,8 +488,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 200000;
                     currentFrequencySpanRectangleWidth = 2;
                     currentBandScopeSpriteRectangleWidth = 18;
-                    mainWindow._200kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._200kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._200kBorder.Background = DodgerBlueBrush;
+                    mainWindow._200kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "200kHz";
                     break;
                 case FrequencySpans._500K:
@@ -483,8 +497,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 500000;
                     currentFrequencySpanRectangleWidth = 0.8;
                     currentBandScopeSpriteRectangleWidth = 9;
-                    mainWindow._500kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._500kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._500kBorder.Background = DodgerBlueBrush;
+                    mainWindow._500kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "500kHz";
                     break;
                 case FrequencySpans._1000K:
@@ -492,8 +506,8 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 1000000;
                     currentFrequencySpanRectangleWidth = 0.4;
                     currentBandScopeSpriteRectangleWidth = 4.5;
-                    mainWindow._1000kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._1000kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._1000kBorder.Background = DodgerBlueBrush;
+                    mainWindow._1000kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "1000kHz";
                     break;
                 default:
@@ -501,83 +515,83 @@ namespace YAESU_FT_891_Front_End
                     currentFrequencySpanHz = 50000;
                     currentFrequencySpanRectangleWidth = 6;
                     currentBandScopeSpriteRectangleWidth = 70;
-                    mainWindow._50kBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow._50kTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow._50kBorder.Background = DodgerBlueBrush;
+                    mainWindow._50kTextBlock.Foreground = WhiteBrush;
                     mainWindow.FrequencySpanTextBlock.Text = "50kHz";
                     break;
             }
 
             ChangeSpanLegends(currentFrequencySpan);
 
-            FadoutBorderWindow(mainWindow.SpanPopupWindowBorder);
+            FadeOutBorderWindow(mainWindow.SpanPopupWindowBorder);
         }
         public void ChangeSpeed(byte speed)
         {
-            mainWindow.Slow1Border.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.Slow1TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.Slow1Border.Background = LightGrayBrush;
+            mainWindow.Slow1TextBlock.Foreground = BlackBrush;
 
-            mainWindow.Slow2Border.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.Slow2TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.Slow2Border.Background = LightGrayBrush;
+            mainWindow.Slow2TextBlock.Foreground = BlackBrush;
 
-            mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.Fast1Border.Background = LightGrayBrush;
+            mainWindow.Fast1TextBlock.Foreground = BlackBrush;
 
-            mainWindow.Fast2Border.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.Fast2TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.Fast2Border.Background = LightGrayBrush;
+            mainWindow.Fast2TextBlock.Foreground = BlackBrush;
 
-            mainWindow.Fast3Border.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.Fast3TextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.Fast3Border.Background = LightGrayBrush;
+            mainWindow.Fast3TextBlock.Foreground = BlackBrush;
 
-            mainWindow.StopBorder.Background = new SolidColorBrush(Colors.LightGray);
-            mainWindow.StopTextBlock.Foreground = new SolidColorBrush(Colors.Black);
+            mainWindow.StopBorder.Background = LightGrayBrush;
+            mainWindow.StopTextBlock.Foreground = BlackBrush;
 
             switch (speed)
             {
                 case Speeds.Slow1:
                     currentSpeed = Speeds.Slow1;
-                    mainWindow.Slow1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Slow1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Slow1Border.Background = DodgerBlueBrush;
+                    mainWindow.Slow1TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "SLOW1";
                     break;
                 case Speeds.Slow2:
                     currentSpeed = Speeds.Slow2;
-                    mainWindow.Slow2Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Slow2TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Slow2Border.Background = DodgerBlueBrush;
+                    mainWindow.Slow2TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "SLOW2";
                     break;
                 case Speeds.Fast1:
                     currentSpeed = Speeds.Fast1;
-                    mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Fast1Border.Background = DodgerBlueBrush;
+                    mainWindow.Fast1TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "FAST1";
                     break;
                 case Speeds.Fast2:
                     currentSpeed = Speeds.Fast2;
-                    mainWindow.Fast2Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Fast2TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Fast2Border.Background = DodgerBlueBrush;
+                    mainWindow.Fast2TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "FAST2";
                     break;
                 case Speeds.Fast3:
                     currentSpeed = Speeds.Fast3;
-                    mainWindow.Fast3Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Fast3TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Fast3Border.Background = DodgerBlueBrush;
+                    mainWindow.Fast3TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "FAST3";
                     break;
                 case Speeds.Stop:
                     currentSpeed = Speeds.Stop;
-                    mainWindow.StopBorder.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.StopTextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.StopBorder.Background = DodgerBlueBrush;
+                    mainWindow.StopTextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "STOP";
                     break;
                 default:
                     currentSpeed = Speeds.Fast1;
-                    mainWindow.Fast1Border.Background = new SolidColorBrush(Colors.DodgerBlue);
-                    mainWindow.Fast1TextBlock.Foreground = new SolidColorBrush(Colors.White);
+                    mainWindow.Fast1Border.Background = DodgerBlueBrush;
+                    mainWindow.Fast1TextBlock.Foreground = WhiteBrush;
                     mainWindow.SpeedTextBlock.Text = "FAST1";
                     break;
             }
 
-            FadoutBorderWindow(mainWindow.SpeedPopupWindowBorder);
+            FadeOutBorderWindow(mainWindow.SpeedPopupWindowBorder);
         }
 
         public const double SpectrumWidthPixels = 600.0;
@@ -742,14 +756,14 @@ namespace YAESU_FT_891_Front_End
                     UpdateCurrentFrequencyFromCursor(RedCursorCenterPosition);
                     break;
             }
-            AnimateRedCursorExtension(mainWindow.RedCursorCanvas, 59);
+            _ = AnimateRedCursorExtension(mainWindow.RedCursorCanvas, 59);
         }
         public void ChangeSpanCenterFrequency(long centerFrequency)
         {
             if(currentCursorMode == CursorModes.Center)
                 mainWindow.SpanLabel3TextBlock.Text = frequencyManagement.FormatFrequency(centerFrequency);
 
-            AnimateRedCursorExtension(mainWindow.RedCursorCanvas, 59);
+            _ = AnimateRedCursorExtension(mainWindow.RedCursorCanvas, 59);
         }
 
         private const double CenterPixel = 313.0;
@@ -777,44 +791,68 @@ namespace YAESU_FT_891_Front_End
                 ChangeSpanLegends(currentFrequencySpan);
         }
         
-        public async void AnimateRedCursorExtension(Canvas redCursorCanvas, double extensionHeight = 60)
+        private async Task AnimateRedCursorExtension(Canvas redCursorCanvas, double extensionHeight = 60)
         {
-            if (redCursorCanvas == null)
-                return;
-
-            var extraStem = new Polygon
+            // This runs as a fire-and-forget UI async continuation, so swallow and
+            // log any failure rather than letting it escape onto the UI thread.
+            try
             {
-                Fill = Brushes.Red,
-                Opacity = 1,
-                Points = new PointCollection
+                if (redCursorCanvas == null)
+                    return;
+
+                // Single-instance gate: remove/stop any previous extra stem so at
+                // most one animated stem exists at a time during fast tuning.
+                if (currentRedCursorExtraStem != null)
                 {
-                    new Point(0, 0),
-                    new Point(0, extensionHeight),
-                    new Point(1, extensionHeight),
-                    new Point(1, 0)
+                    currentRedCursorExtraStem.BeginAnimation(UIElement.OpacityProperty, null);
+                    redCursorCanvas.Children.Remove(currentRedCursorExtraStem);
+                    currentRedCursorExtraStem = null;
                 }
-            };
 
-            // Continue exactly from your current stem
-            Canvas.SetLeft(extraStem, 7);
-            Canvas.SetTop(extraStem, 45);
-
-            redCursorCanvas.Children.Add(extraStem);
-
-            extraStem.BeginAnimation(
-                UIElement.OpacityProperty,
-                new DoubleAnimation
+                var extraStem = new Polygon
                 {
-                    From = 1,
-                    To = 0,
-                    Duration = TimeSpan.FromSeconds(2)
-                });
+                    Fill = Brushes.Red,
+                    Opacity = 1,
+                    Points = new PointCollection
+                    {
+                        new Point(0, 0),
+                        new Point(0, extensionHeight),
+                        new Point(1, extensionHeight),
+                        new Point(1, 0)
+                    }
+                };
 
-            // Wait until fade completes
-            await Task.Delay(TimeSpan.FromSeconds(2));
+                // Continue exactly from your current stem
+                Canvas.SetLeft(extraStem, 7);
+                Canvas.SetTop(extraStem, 45);
 
-            // Remove extension completely
-            redCursorCanvas.Children.Remove(extraStem);
+                redCursorCanvas.Children.Add(extraStem);
+                currentRedCursorExtraStem = extraStem;
+
+                extraStem.BeginAnimation(
+                    UIElement.OpacityProperty,
+                    new DoubleAnimation
+                    {
+                        From = 1,
+                        To = 0,
+                        Duration = TimeSpan.FromSeconds(2)
+                    });
+
+                // Wait until fade completes
+                await Task.Delay(TimeSpan.FromSeconds(2));
+
+                // Remove extension completely (only if it's still the current one;
+                // a newer stem may have superseded it while we were waiting).
+                if (ReferenceEquals(currentRedCursorExtraStem, extraStem))
+                {
+                    redCursorCanvas.Children.Remove(extraStem);
+                    currentRedCursorExtraStem = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex.Message);
+            }
         }
     }
 }

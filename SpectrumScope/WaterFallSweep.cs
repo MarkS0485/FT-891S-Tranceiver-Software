@@ -41,6 +41,16 @@ namespace YAESU_FT_891_Front_End
         private CancellationTokenSource _cts;
         private int _rfGainBeforeBandScopeScan;
 
+        // Shared, frozen brush reused for every sweep bar (avoids a per-datapoint allocation)
+        private static readonly Brush BarBrush = CreateBarBrush();
+
+        private static Brush CreateBarBrush()
+        {
+            var brush = new SolidColorBrush(Colors.DodgerBlue);
+            brush.Freeze();
+            return brush;
+        }
+
         public WaterFallSweep(MainWindow mainWindow, Canvas bandScopeCanvas, Canvas canvas)
         {
             this.mainWindow = mainWindow;
@@ -211,7 +221,7 @@ namespace YAESU_FT_891_Front_End
                             height += currentLevelSetting;
                             height = Math.Max(0, height);
 
-                            Rectangle r = new Rectangle { Width = SimulatedWaterfall.currentFrequencySpanRectangleWidth, Height = height, Fill = new SolidColorBrush(Colors.DodgerBlue) };
+                            Rectangle r = new Rectangle { Width = SimulatedWaterfall.currentFrequencySpanRectangleWidth, Height = height, Fill = BarBrush };
                             bandScopeCanvas.Children.Add(r);
 
                             // Adjust placement offset based on sweep direction
@@ -299,7 +309,7 @@ namespace YAESU_FT_891_Front_End
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Sweep Loop Error: {ex.Message}");
+                Log.Debug($"Sweep Loop Error: {ex.Message}");
             }
             finally
             {
@@ -315,7 +325,7 @@ namespace YAESU_FT_891_Front_End
                 }
                 else
                 {
-                    mainWindow.fT891S_SerialPort.SendCAT(mainWindow.fT891S_SerialPort._port, "SQ015");
+                    _ = mainWindow._catManager.SendRawAsync("SQ015");
                 }
 
                 _cts?.Dispose();

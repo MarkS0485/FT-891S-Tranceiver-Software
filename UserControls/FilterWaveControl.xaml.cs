@@ -338,7 +338,7 @@ namespace YAESU_FT_891_Front_End
             if (btn != null)
             {
                 if (btn == ContourBtn) { ContourEnabled = true; UpdateWaveform(); }
-                UIValueChanged?.Invoke(btn.Content.ToString(), true);
+                UIValueChanged?.Invoke(btn.Tag?.ToString(), true);
             }
         }
 
@@ -349,7 +349,7 @@ namespace YAESU_FT_891_Front_End
             if (btn != null)
             {
                 if (btn == ContourBtn) { ContourEnabled = false; UpdateWaveform(); }
-                UIValueChanged?.Invoke(btn.Content.ToString(), false);
+                UIValueChanged?.Invoke(btn.Tag?.ToString(), false);
             }
         }
 

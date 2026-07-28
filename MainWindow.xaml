@@ -62,8 +62,8 @@
 
                     <Canvas Canvas.Left="220" Canvas.Top="62" Width="230" Height="10" IsHitTestVisible="False">
                         <TextBlock Canvas.Left="12" Canvas.Top="-3" Text="COM PORT" FontSize="10" FontWeight="Bold" Foreground="#ff8d7a69"/>
-                        <TextBlock x:Name="ComportTextBlock" Canvas.Left="66" Canvas.Top="-3" Text="COM8" Width="34" FontSize="10" Foreground="White" Opacity="0.6" TextAlignment="Left" HorizontalAlignment="Left"/>
-                        <Rectangle x:Name="ComportGreenRectangle" Canvas.Left="101" Canvas.Top="-1" Height="10" Width="20" StrokeThickness="0" Stroke="Black" Fill="LightGreen" Opacity="0.2"/>
+                        <TextBlock x:Name="ComPortTextBlock" Canvas.Left="66" Canvas.Top="-3" Text="COM8" Width="34" FontSize="10" Foreground="White" Opacity="0.6" TextAlignment="Left" HorizontalAlignment="Left"/>
+                        <Rectangle x:Name="ComPortGreenRectangle" Canvas.Left="101" Canvas.Top="-1" Height="10" Width="20" StrokeThickness="0" Stroke="Black" Fill="LightGreen" Opacity="0.2"/>
                         <TextBlock Canvas.Left="128" Canvas.Top="-3" Text="RADIO ID" FontSize="10" FontWeight="Bold" Foreground="#ff8d7a69"/>
                         <TextBlock x:Name="RadioIDTextBlock" Canvas.Left="180" Canvas.Top="-3" Text="??????" Width="34" FontSize="10" Foreground="White" Opacity="0.6" TextAlignment="Left" HorizontalAlignment="Left"/>
                         <Rectangle x:Name="RadioIDAmberLED" Canvas.Left="214" Canvas.Top="-1" Height="10" Width="20" StrokeThickness="0" Stroke="Black" Fill="Orange" Opacity="0.2"/>
@@ -362,8 +362,8 @@
                 ToolTip="SCAN 20M"
                 MouseDown="CLARButtonCanvas_MouseDown"/>
 
-                    <Border x:Name="TranceiverModeBorder" Canvas.Left="293" Canvas.Top="398" Style="{StaticResource ButtonLabelBorderStyle}">
-                        <Label x:Name="TranceiverModeLabel" Content="DISPLAY" Height="38" Style="{StaticResource ButtonLabelLabelStyle}"/>
+                    <Border x:Name="TransceiverModeBorder" Canvas.Left="293" Canvas.Top="398" Style="{StaticResource ButtonLabelBorderStyle}">
+                        <Label x:Name="TransceiverModeLabel" Content="DISPLAY" Height="38" Style="{StaticResource ButtonLabelLabelStyle}"/>
                     </Border>
 
                     <Border x:Name="AButtonLabelBorder" Canvas.Left="438" Canvas.Top="398" Style="{StaticResource ButtonLabelBorderStyle}">
@@ -791,6 +791,13 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
+
+                            <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Vertical" Margin="4,0,0,0">
+                                <TextBlock Text="CAT ENGINE" FontWeight="Bold" Foreground="White" TextAlignment="Left"/>
+                                <ComboBox x:Name="CatEngineComboBox" Width="95" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                          ToolTip="Which engine drives the radio. Switches live."
+                                          SelectionChanged="CatEngineComboBox_SelectionChanged"/>
+                            </StackPanel>
 
                             <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
                                 <Button Content="REFRESH PORTS" Style="{StaticResource FilterButtonStyle}" Click="BtnRefresh_Click"/>

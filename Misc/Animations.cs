@@ -81,7 +81,7 @@ namespace YAESU_FT_891_Front_End
             // Start the sequence
             animatedBrush.BeginAnimation(SolidColorBrush.OpacityProperty, fadeIn);
         }
-        public static async void FadoutBorderWindow(Border borderWindow, int initalHoldValue = 260)
+        public static async void FadeOutBorderWindow(Border borderWindow, int initalHoldValue = 260)
         {
             // 1. THE HOLD: Wait for 1 second asynchronously without blocking the UI
             await Task.Delay(initalHoldValue);
@@ -107,7 +107,7 @@ namespace YAESU_FT_891_Front_End
             borderWindow.Visibility = Visibility.Hidden;
             borderWindow.BeginAnimation(UIElement.OpacityProperty, null);
         }
-        public static async void FadoutUserControl(UIElement uie, int initalHoldValue = 260)
+        public static async void FadeOutUserControl(UIElement uie, int initalHoldValue = 260)
         {
             // 1. THE HOLD: Wait for 1 second asynchronously without blocking the UI
             await Task.Delay(initalHoldValue);

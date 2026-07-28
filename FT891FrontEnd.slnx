@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FT891FrontEnd.csproj" />
+  <Project Path="lib/FT891.Core/FT891.Core.csproj" />
+</Solution>

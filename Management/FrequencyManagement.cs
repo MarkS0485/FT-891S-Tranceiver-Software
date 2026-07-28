@@ -48,24 +48,24 @@ namespace YAESU_FT_891_Front_End
                     textBlock.Text = FormatFrequency(returnFrequency);
                 }
 
-                if (memorySlotIndex == MemorySlots.VFO_A) UpdateVFODialPosition(returnFrequency);
+                // GetFrequency is a pure read/format accessor: no dial spin and no
+                // lastRadioState mutation here. Those tuning side effects live in
+                // SetFrequency (the explicit tuning path).
             }
             else
             {
-                Console.WriteLine("FrequencyManagement.GetFrequency");
-                Console.WriteLine("memorySlotDictionary.TryGetValue Error!");
+                Log.Debug("FrequencyManagement.GetFrequency");
+                Log.Debug("memorySlotDictionary.TryGetValue Error!");
             }
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.WriteLine("FrequencyManagement.GetFrequency");
-                Console.Write("memorySlotIndex set to ");
-                Console.WriteLine(memorySlotIndex);
-                Console.Write("Frequencey set to ");
-                Console.WriteLine(returnFrequency);
+                Log.Debug("FrequencyManagement.GetFrequency");
+                Log.Debug("memorySlotIndex set to ");
+                Log.Debug(memorySlotIndex);
+                Log.Debug("Frequencey set to ");
+                Log.Debug(returnFrequency);
             }
-
-            lastRadioState.VfoAFrequency = returnFrequency;
 
             return returnFrequency;
         }
@@ -98,17 +98,17 @@ namespace YAESU_FT_891_Front_End
             }
             else
             {
-                Console.WriteLine("FrequencyManagement.SetFrequency");
-                Console.WriteLine("memorySlotDictionary.TryGetValue Error!");
+                Log.Debug("FrequencyManagement.SetFrequency");
+                Log.Debug("memorySlotDictionary.TryGetValue Error!");
             }
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.WriteLine("FrequencyManagement.SetFrequency");
-                Console.Write("memorySlotIndex set to ");
-                Console.WriteLine(memorySlotIndex);
-                Console.Write("Frequencey set to ");
-                Console.WriteLine(frequency);
+                Log.Debug("FrequencyManagement.SetFrequency");
+                Log.Debug("memorySlotIndex set to ");
+                Log.Debug(memorySlotIndex);
+                Log.Debug("Frequencey set to ");
+                Log.Debug(frequency);
             }
 
             lastRadioState.VfoAFrequency = frequency;
@@ -155,17 +155,17 @@ namespace YAESU_FT_891_Front_End
             }
             else
             {
-                Console.WriteLine("FrequencyManagement.SetFrequency");
-                Console.WriteLine("memorySlotDictionary.TryGetValue Error!");
+                Log.Debug("FrequencyManagement.SetFrequency");
+                Log.Debug("memorySlotDictionary.TryGetValue Error!");
             }
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.WriteLine("FrequencyManagement.SetFrequency");
-                Console.Write("memorySlotIndex set to ");
-                Console.WriteLine(memorySlotIndex);
-                Console.Write("Frequencey set to ");
-                Console.WriteLine(frequency);
+                Log.Debug("FrequencyManagement.SetFrequency");
+                Log.Debug("memorySlotIndex set to ");
+                Log.Debug(memorySlotIndex);
+                Log.Debug("Frequencey set to ");
+                Log.Debug(frequency);
             }
 
             lastRadioState.VfoAFrequency = frequency;
@@ -182,11 +182,11 @@ namespace YAESU_FT_891_Front_End
 
             string cmd = $"FA{hz:000000000};";
 
-            mainWindow.fT891S_SerialPort.SendCAT(mainWindow.fT891S_SerialPort._port, cmd);
+            _ = mainWindow._catManager.SendRawAsync(cmd);
 
             if (mainWindow.ConsoleDebugLevel == ConsoleDebugLevels.All)
             {
-                Console.WriteLine("SetFrequency = " + cmd);
+                Log.Debug("SetFrequency = " + cmd);
             }
         }
 

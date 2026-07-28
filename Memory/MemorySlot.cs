@@ -70,8 +70,8 @@ namespace YAESU_FT_891_Front_End
                 int key = item.Key;
                 RadioState value = item.Value;
 
-                Console.Write($"{key} -> {value.VfoAFrequency}");
-                Console.WriteLine($"{key} -> {value.OperatingMode}");
+                Log.Debug($"{key} -> {value.VfoAFrequency}");
+                Log.Debug($"{key} -> {value.OperatingMode}");
             }
 
             RadioState main;
@@ -196,7 +196,7 @@ namespace YAESU_FT_891_Front_End
                 await mainWindow._catManager.SendCatCommandAsync("BA", mainWindow._catManager.OutGoingDataLoopDelay);
 
                 await mainWindow._catManager.SendCatCommandAsync("FA", new object[] { SubRigState.VfoAFrequency }, mainWindow._catManager.OutGoingDataLoopDelay);
-                await mainWindow._catManager.SendCatCommandAsync("MD", new object[] { 0, ((int)Convert.ToInt16(SubRigState.OperatingMode)).ToString("X") }, mainWindow._catManager.OutGoingDataLoopDelay);
+                await mainWindow._catManager.SendCatCommandAsync("MD", new object[] { 0, ((int)MainWindow._modeMapper.ToCAT(SubRigState.OperatingMode)).ToString("X") }, mainWindow._catManager.OutGoingDataLoopDelay);
 
                 await mainWindow._catManager.SendCatCommandAsync("AB", mainWindow._catManager.OutGoingDataLoopDelay);
 
@@ -217,7 +217,7 @@ namespace YAESU_FT_891_Front_End
                 // Now that the rig has flipped, the primary VFO register on the radio 
                 // is ready to receive our target MainRigState data.
                 await mainWindow._catManager.SendCatCommandAsync("FA", new object[] { MainRigState.VfoAFrequency }, mainWindow._catManager.OutGoingDataLoopDelay);
-                await mainWindow._catManager.SendCatCommandAsync("MD", new object[] { 0, ((int)Convert.ToInt16(MainRigState.OperatingMode)).ToString("X") }, mainWindow._catManager.OutGoingDataLoopDelay);
+                await mainWindow._catManager.SendCatCommandAsync("MD", new object[] { 0, ((int)MainWindow._modeMapper.ToCAT(MainRigState.OperatingMode)).ToString("X") }, mainWindow._catManager.OutGoingDataLoopDelay);
 
                 mainWindow._catManager.StartOutgoingDataLoop();
             }

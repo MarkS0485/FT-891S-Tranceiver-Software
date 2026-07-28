@@ -10,11 +10,16 @@ public class QrzLogbookService
 
     static QrzLogbookService()
     {
-        _client = new HttpClient();
+        _client = new HttpClient
+        {
+            // Don't let a stalled QRZ endpoint hang the UI action for the default ~100s.
+            Timeout = TimeSpan.FromSeconds(20)
+        };
 
-        // CRITICAL: QRZ requires an identifiable User-Agent.
-        // Format: ApplicationName/Version (Callsign)
-        _client.DefaultRequestHeaders.UserAgent.ParseAdd("MyWpfLogApp/1.0.0 (YOURCALL)");
+        // QRZ requires an identifiable User-Agent: ApplicationName/Version (Callsign).
+        // TODO: substitute the operator's configured callsign for "FT891" once station
+        // settings expose it.
+        _client.DefaultRequestHeaders.UserAgent.ParseAdd("FT891Controller/1.0 (FT891)");
     }
 
     /// <summary>
@@ -39,21 +44,23 @@ public class QrzLogbookService
             { "ADIF", adifData }
         };
 
-        try
-        {
-            var content = new FormUrlEncodedContent(postData);
+        // Transport failures (network/DNS/timeout/non-2xx) propagate to the caller so
+        // they aren't silently conflated with a normal API payload; the caller wraps
+        // this in try/catch. On success we surface the QRZ RESULT rather than raw XML.
+        var content = new FormUrlEncodedContent(postData);
 
-            HttpResponseMessage response = await _client.PostAsync(QrzApiUrl, content);
-            response.EnsureSuccessStatusCode();
+        HttpResponseMessage response = await _client.PostAsync(QrzApiUrl, content);
+        response.EnsureSuccessStatusCode();
 
-            // QRZ returns data in an XML payload string
-            string xmlResponse = await response.Content.ReadAsStringAsync();
-            return xmlResponse;
-        }
-        catch (Exception ex)
-        {
-            // Handle or log exceptions appropriately in your WPF app
-            return $"Error: {ex.Message}";
-        }
+        string body = await response.Content.ReadAsStringAsync();
+
+        // QRZ replies look like "RESULT=OK&LOGID=12345678" or "RESULT=FAIL&REASON=...".
+        if (body.IndexOf("RESULT=OK", StringComparison.OrdinalIgnoreCase) >= 0)
+            return "Uploaded OK";
+        if (body.IndexOf("RESULT=FAIL", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            body.IndexOf("RESULT=AUTH", StringComparison.OrdinalIgnoreCase) >= 0)
+            return $"QRZ rejected: {body}";
+
+        return body;
     }
 }
