@@ -1,4 +1,4 @@
-﻿using FT891S_CatControl;
+using FT891S_CatControl;
 using System;
 using System.IO;
 using System.Text.Json;

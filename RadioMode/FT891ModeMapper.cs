@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using YAESU_FT_891_Front_End.Models;
 

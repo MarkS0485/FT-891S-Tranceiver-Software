@@ -1,4 +1,4 @@
-﻿using CWDecoder;
+using CWDecoder;
 using Event_Horizon;
 using FT891S_CatControl;
 using MahApps.Metro.Controls;

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Windows.Controls;
 using System.Windows.Media;
 using YAESU_FT_891_Front_End.Models;

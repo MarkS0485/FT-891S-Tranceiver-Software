@@ -1,4 +1,4 @@
-﻿using FT891S_CatControl;
+using FT891S_CatControl;
 using HamRadioControls;
 using System;
 using System.Collections.Generic;

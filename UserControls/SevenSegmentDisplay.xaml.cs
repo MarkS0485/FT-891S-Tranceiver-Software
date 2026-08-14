@@ -1,4 +1,4 @@
-﻿using HamRadioControls;
+using HamRadioControls;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
